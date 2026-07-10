@@ -1,0 +1,87 @@
+import { DataTypes } from 'sequelize';
+import { sequelize, Sequelize, Op } from './db.js';
+import accountModel from './accountModel.js';
+import playerModel from './playerModel.js';
+import matchModel from './matchModel.js';
+import userModel from './userModel.js';
+import { ensureDataDirectories } from '../Utils/paths.js';
+
+ensureDataDirectories();
+
+const models = {
+  ...userModel(sequelize, DataTypes),
+  ...accountModel(sequelize, DataTypes),
+  ...playerModel(sequelize, DataTypes),
+  ...matchModel(sequelize, DataTypes),
+};
+
+const { User, Account, Player, Match } = models;
+
+User.hasMany(Account, { as: 'accounts', foreignKey: 'ownerUserId' });
+Account.belongsTo(User, { as: 'owner', foreignKey: 'ownerUserId' });
+
+Account.hasMany(Player, { foreignKey: 'accountId', onDelete: 'CASCADE' });
+Player.belongsTo(Account, { foreignKey: 'accountId' });
+
+Player.hasMany(Match, { foreignKey: 'playerId', onDelete: 'CASCADE' });
+Match.belongsTo(Player, { foreignKey: 'playerId' });
+
+export async function initDb() {
+  await sequelize.authenticate();
+  await sequelize.sync({ alter: process.env.DB_ALTER === 'true' });
+  await ensureApplicationSchema();
+}
+
+export { sequelize, Sequelize, Op, User, Account, Player, Match };
+export default { sequelize, Sequelize, Op, ...models };
+
+async function ensureApplicationSchema() {
+  const queryInterface = sequelize.getQueryInterface();
+  const addColumn = async (table, columns, name, definition) => {
+    if (columns[name]) return;
+    await queryInterface.addColumn(table, name, definition);
+  };
+
+  const accountColumns = await queryInterface.describeTable('accounts');
+  await addColumn('accounts', accountColumns, 'ownerUserId', {
+    type: DataTypes.UUID,
+    allowNull: true,
+    references: { model: 'users', key: 'id' },
+    onDelete: 'SET NULL',
+  });
+
+  const matchColumns = await queryInterface.describeTable('matches');
+  await addColumn('matches', matchColumns, 'analysisSubject', {
+    type: DataTypes.STRING,
+    allowNull: false,
+    defaultValue: 'self',
+  });
+  await addColumn('matches', matchColumns, 'identityMethod', {
+    type: DataTypes.STRING,
+    allowNull: false,
+    defaultValue: 'side_selection',
+  });
+  await addColumn('matches', matchColumns, 'focusLabel', {
+    type: DataTypes.STRING,
+    allowNull: true,
+  });
+  await addColumn('matches', matchColumns, 'aiInsights', {
+    type: DataTypes.JSONB,
+    allowNull: true,
+  });
+  await addColumn('matches', matchColumns, 'aiInsightsStatus', {
+    type: DataTypes.STRING,
+    allowNull: false,
+    defaultValue: 'not_requested',
+  });
+  await addColumn('matches', matchColumns, 'pointCorrections', {
+    type: DataTypes.JSONB,
+    allowNull: false,
+    defaultValue: {},
+  });
+  await addColumn('matches', matchColumns, 'strokeCorrections', {
+    type: DataTypes.JSONB,
+    allowNull: false,
+    defaultValue: {},
+  });
+}

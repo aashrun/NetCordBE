@@ -1,0 +1,22 @@
+{
+  "name": "netcord-be",
+  "version": "2.0.0",
+  "description": "NetCord backend - uploads, jobs, artifacts API",
+  "type": "module",
+  "main": "app.js",
+  "scripts": {
+    "start": "node app.js",
+    "dev": "node --watch app.js"
+  },
+  "dependencies": {
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.5",
+    "express": "^4.21.0",
+    "express-oauth2-jwt-bearer": "^1.9.1",
+    "jose": "^6.2.3",
+    "multer": "^1.4.5-lts.1",
+    "pg": "^8.13.1",
+    "pg-hstore": "^2.3.4",
+    "sequelize": "^6.37.5"
+  }
+}
