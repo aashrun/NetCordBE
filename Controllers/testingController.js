@@ -7,6 +7,7 @@ import { Match, Player } from '../Models/index.js';
 import { getCurrentAccount } from '../Helpers/accountScope.js';
 
 const EVALUATOR = path.join(ML_DIR, 'scripts', 'eval', 'eval_pipeline.py');
+const CANDIDATE_RUNNER = path.join(ML_DIR, 'lab', 'run_candidate.py');
 const TESTING_DIR = path.join(DATA_DIR, 'testing');
 
 const LAB_STAGES = {
@@ -43,13 +44,13 @@ const LAB_STAGES = {
   6: {
     slug: 'rally-boundaries',
     title: 'Rally start and end detection',
-    inputs: ['positions.json', 'meta.json', 'shots.json'],
+    inputs: ['video', 'positions.json', 'meta.json', 'shots.json'],
     productionTargets: ['NetCordML/services/rally_engine.py:segment_rallies'],
   },
   7: {
     slug: 'stroke-detection',
     title: 'Hit, stroke, and point detection',
-    inputs: ['shuttle.json', 'tracking.json', 'positions.json', 'court.json', 'meta.json', 'shots.json', 'points.json'],
+    inputs: ['video', 'shuttle.json', 'tracking.json', 'positions.json', 'court.json', 'meta.json', 'shots.json', 'points.json'],
     productionTargets: ['NetCordML/services/rally_engine.py:detect_hits', 'NetCordML/services/rally_engine.py:build_shots', 'NetCordML/services/rally_engine.py:attribute_points'],
   },
   8: {
@@ -68,6 +69,63 @@ const LAB_STAGES = {
 
 function testingEnabled() {
   return process.env.NODE_ENV !== 'production' || process.env.TESTING_CONSOLE_ENABLED === 'true';
+}
+
+function readJsonIfPresent(file) {
+  try {
+    return JSON.parse(fs.readFileSync(file, 'utf8'));
+  } catch {
+    return null;
+  }
+}
+
+function workspaceLocation(matchId, stageId, experimentId) {
+  const stage = LAB_STAGES[stageId];
+  if (!stage || !experimentId || path.basename(experimentId) !== experimentId) return null;
+  const stageFolder = `stage-${String(stageId).padStart(2, '0')}-${stage.slug}`;
+  const workspace = path.join(TESTING_DIR, matchId, stageFolder, experimentId);
+  return fs.existsSync(workspace) ? { stage, workspace } : null;
+}
+
+function artifactType(name) {
+  const ext = path.extname(name).toLowerCase();
+  if (['.png', '.jpg', '.jpeg', '.webp'].includes(ext)) return 'image';
+  if (['.mp4', '.mov', '.webm'].includes(ext)) return 'video';
+  if (ext === '.json') return 'json';
+  if (['.md', '.txt', '.log'].includes(ext)) return 'text';
+  return 'file';
+}
+
+function workspaceArtifacts(req, workspace, manifest, stageId) {
+  const outputDir = path.join(workspace, 'outputs');
+  if (!fs.existsSync(outputDir)) return [];
+  return fs.readdirSync(outputDir, { withFileTypes: true })
+    .filter((entry) => entry.isFile())
+    .map((entry) => {
+      const file = path.join(outputDir, entry.name);
+      return {
+        name: entry.name,
+        type: artifactType(entry.name),
+        size: fs.statSync(file).size,
+        url: `${req.baseUrl}/matches/${manifest.matchId}/workspaces/${manifest.experimentId}/artifacts/${encodeURIComponent(entry.name)}?stage=${stageId}`,
+      };
+    })
+    .sort((a, b) => a.type.localeCompare(b.type) || a.name.localeCompare(b.name));
+}
+
+function workspacePayload(req, workspace, stageId) {
+  const manifest = readJsonIfPresent(path.join(workspace, 'manifest.json'));
+  if (!manifest) return null;
+  return {
+    ...manifest,
+    workspace: path.relative(path.resolve(DATA_DIR, '..'), workspace),
+    candidate: path.relative(path.resolve(DATA_DIR, '..'), path.join(workspace, 'candidate.py')),
+    artifacts: workspaceArtifacts(req, workspace, manifest, stageId),
+    candidateResult: readJsonIfPresent(path.join(workspace, 'outputs', 'candidate_result.json')),
+    validation: readJsonIfPresent(path.join(workspace, 'outputs', 'validation.json')),
+    operatorReview: readJsonIfPresent(path.join(workspace, 'operator_review.json')),
+    operatorLabels: readJsonIfPresent(path.join(workspace, 'operator_labels.json')),
+  };
 }
 
 async function ownedMatch(req) {
@@ -286,8 +344,8 @@ export async function listTestingWorkspaces(req, res, next) {
           .filter((entry) => entry.isDirectory())
           .map((entry) => {
             try {
-              const manifest = JSON.parse(fs.readFileSync(path.join(root, entry.name, 'manifest.json'), 'utf8'));
-              return { ...manifest, workspace: path.relative(path.resolve(DATA_DIR, '..'), path.join(root, entry.name)) };
+              const workspace = path.join(root, entry.name);
+              return workspacePayload(req, workspace, stageId);
             } catch {
               return null;
             }
@@ -297,6 +355,110 @@ export async function listTestingWorkspaces(req, res, next) {
       : [];
 
     return res.json(workspaces);
+  } catch (error) {
+    return next(error);
+  }
+}
+
+export async function getTestingArtifact(req, res, next) {
+  try {
+    if (!testingEnabled()) return res.status(404).json({ error: 'Testing console is disabled.' });
+    const match = await ownedMatch(req);
+    if (!match) return res.status(404).json({ error: 'Match not found' });
+    const stageId = Number(req.query.stage);
+    const location = workspaceLocation(match.id, stageId, req.params.experimentId);
+    if (!location) return res.status(404).json({ error: 'Testing workspace not found' });
+    const name = decodeURIComponent(req.params.name);
+    if (!name || path.basename(name) !== name) return res.status(400).json({ error: 'Invalid artifact name' });
+    const artifact = path.join(location.workspace, 'outputs', name);
+    if (!fs.existsSync(artifact) || !fs.statSync(artifact).isFile()) {
+      return res.status(404).json({ error: 'Artifact not found' });
+    }
+    return res.sendFile(artifact);
+  } catch (error) {
+    return next(error);
+  }
+}
+
+export async function saveTestingWorkspaceReview(req, res, next) {
+  try {
+    if (!testingEnabled()) return res.status(404).json({ error: 'Testing console is disabled.' });
+    const match = await ownedMatch(req);
+    if (!match) return res.status(404).json({ error: 'Match not found' });
+    const stageId = Number(req.query.stage);
+    const location = workspaceLocation(match.id, stageId, req.params.experimentId);
+    if (!location) return res.status(404).json({ error: 'Testing workspace not found' });
+
+    const decision = req.body?.decision || 'not_reviewed';
+    if (!['not_reviewed', 'accurate', 'needs_work'].includes(decision)) {
+      return res.status(400).json({ error: 'Invalid review decision' });
+    }
+    const review = {
+      decision,
+      checks: req.body?.checks && typeof req.body.checks === 'object' ? req.body.checks : {},
+      notes: String(req.body?.notes || '').slice(0, 10_000),
+      updatedAt: new Date().toISOString(),
+    };
+    fs.writeFileSync(path.join(location.workspace, 'operator_review.json'), JSON.stringify(review, null, 2));
+    return res.json(review);
+  } catch (error) {
+    return next(error);
+  }
+}
+
+export async function saveTestingWorkspaceLabels(req, res, next) {
+  try {
+    if (!testingEnabled()) return res.status(404).json({ error: 'Testing console is disabled.' });
+    const match = await ownedMatch(req);
+    if (!match) return res.status(404).json({ error: 'Match not found' });
+    const stageId = Number(req.query.stage);
+    const location = workspaceLocation(match.id, stageId, req.params.experimentId);
+    if (!location) return res.status(404).json({ error: 'Testing workspace not found' });
+    if (!req.body || typeof req.body !== 'object' || Array.isArray(req.body)) {
+      return res.status(400).json({ error: 'Labels must be a JSON object' });
+    }
+
+    const labels = {
+      version: 1,
+      ...req.body,
+      updatedAt: new Date().toISOString(),
+    };
+    const encoded = JSON.stringify(labels, null, 2);
+    if (Buffer.byteLength(encoded) > 2 * 1024 * 1024) {
+      return res.status(413).json({ error: 'Label payload is too large' });
+    }
+    fs.writeFileSync(path.join(location.workspace, 'operator_labels.json'), encoded);
+    return res.json(labels);
+  } catch (error) {
+    return next(error);
+  }
+}
+
+export async function runTestingWorkspace(req, res, next) {
+  try {
+    if (!testingEnabled()) return res.status(404).json({ error: 'Testing console is disabled.' });
+    const match = await ownedMatch(req);
+    if (!match) return res.status(404).json({ error: 'Match not found' });
+    const stageId = Number(req.query.stage);
+    const location = workspaceLocation(match.id, stageId, req.params.experimentId);
+    if (!location) return res.status(404).json({ error: 'Testing workspace not found' });
+    if (!fs.existsSync(PYTHON_BIN) || !fs.existsSync(CANDIDATE_RUNNER)) {
+      return res.status(503).json({ error: 'The local candidate runner is not available.' });
+    }
+
+    await new Promise((resolve, reject) => {
+      execFile(
+        PYTHON_BIN,
+        [CANDIDATE_RUNNER, '--workspace', location.workspace],
+        { cwd: path.resolve(ML_DIR, '..'), timeout: 10 * 60_000, maxBuffer: 8 * 1024 * 1024 },
+        (error, stdout, stderr) => {
+          if (!error) return resolve(stdout);
+          return reject(new Error(stderr.trim() || stdout.trim() || error.message));
+        }
+      );
+    });
+
+    return res.json(workspacePayload(req, location.workspace, stageId));
   } catch (error) {
     return next(error);
   }
