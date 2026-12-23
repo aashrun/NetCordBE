@@ -6,7 +6,8 @@
   "main": "app.js",
   "scripts": {
     "start": "node app.js",
-    "dev": "node --watch app.js"
+    "dev": "node --watch app.js",
+    "test": "node --test 'tests/*.test.js'"
   },
   "dependencies": {
     "cors": "^2.8.5",

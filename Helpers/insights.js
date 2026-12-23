@@ -1,5 +1,4 @@
-// Progress computation: turns a player's completed matches into a metric
-// time-series, deltas, and rule-based improvement/weakness insights.
+// Progress: a player's matches in a row, what changed, and what to train.
 
 import { buildDrillPlan } from './drills.js';
 
@@ -9,16 +8,21 @@ function playerStats(match, side) {
 }
 
 export function buildProgress(player, matches) {
-  const done = matches
+  const finished = matches
     .filter((m) => m.status === 'done' && m.stats && m.analysisSubject !== 'other')
     .sort((a, b) => new Date(a.createdAt) - new Date(b.createdAt));
+  // Matches without a camera report were read by the version that measured
+  // distances too long. Mixed in, they would show changes that never happened.
+  const done = finished.filter((m) => m.court?.report);
 
   const series = done
     .map((m) => {
       const s = playerStats(m, m.playerSide);
       if (!s) return null;
       const opponentSide = m.playerSide === 'near' ? 'far' : 'near';
-      const pointSummary = m.stats?.pointSummary || null;
+      // the score counts once most rallies have a winner
+      const all = m.stats?.pointSummary;
+      const pointSummary = all && all.unknown <= 0.3 * (all.near + all.far + all.unknown) ? all : null;
       return {
         matchId: m.id,
         title: m.title,
@@ -29,7 +33,9 @@ export function buildProgress(player, matches) {
         avgSpeed: s.avg_speed_mps,
         topSpeed: s.top_speed_mps,
         coverage: s.coverage_percent,
-        zones: s.zones,
+        // while the shuttle was in play, where the match has it
+        zones: s.in_rallies?.zones || s.zones,
+        perRallyM: s.in_rallies && m.stats?.rallies?.count ? Math.round((s.in_rallies.distance_m / m.stats.rallies.count) * 10) / 10 : null,
         pointsWon: pointSummary ? pointSummary[m.playerSide] ?? null : null,
         pointsLost: pointSummary ? pointSummary[opponentSide] ?? null : null,
         strokeMix: m.stats?.strokeSummary?.[m.playerSide] || null,
@@ -51,48 +57,17 @@ export function buildProgress(player, matches) {
 
   if (series.length >= 2) {
     for (const [key, label, goodUp] of [
-      ['coverage', 'court coverage', true],
-      ['distancePerMin', 'work rate (distance per minute)', true],
-      ['avgSpeed', 'average movement speed', true],
-      ['topSpeed', 'top speed', true],
+      ['avgSpeed', 'your usual speed on court', true],
+      ['topSpeed', 'your fastest moves', true],
     ]) {
       const t = trend(key);
-      if (t === null || Math.abs(t) < 8) continue;
+      if (t === null || Math.abs(t) < 15) continue;     // smaller changes are within the measuring error
       const improved = goodUp ? t > 0 : t < 0;
       insights.push({
         kind: improved ? 'improvement' : 'regression',
         metric: key,
-        text: `${improved ? 'Up' : 'Down'} ${Math.abs(t)}% - ${label} over your last ${Math.min(series.length, 4)} matches`,
+        text: `${improved ? 'Faster' : 'Slower'}: ${label} went ${improved ? 'up' : 'down'} ${Math.abs(t)}% over the last ${Math.min(series.length, 4)} matches.`,
       });
-    }
-  }
-
-  if (latest?.zones) {
-    const z = latest.zones;
-    const rear = (z.rear_left ?? 0) + (z.rear_right ?? 0);
-    const left = (z.front_left ?? 0) + (z.mid_left ?? 0) + (z.rear_left ?? 0);
-    const right = (z.front_right ?? 0) + (z.mid_right ?? 0) + (z.rear_right ?? 0);
-
-    if (rear < 18) {
-      insights.push({
-        kind: 'weakness',
-        metric: 'rear_court',
-        text: `Only ${Math.round(rear)}% of time spent in the rear court - likely getting pinned mid-court or avoiding deep clears`,
-      });
-    }
-
-    const total = left + right;
-    if (total > 0) {
-      const leftShare = (left / total) * 100;
-      const backhand = player.handedness === 'left' ? 'right' : 'left';
-      const backhandShare = backhand === 'left' ? leftShare : 100 - leftShare;
-      if (backhandShare < 38) {
-        insights.push({
-          kind: 'weakness',
-          metric: 'backhand_side',
-          text: `Court positioning skews away from your backhand side (${Math.round(backhandShare)}% of side-to-side time) - common sign of backhand avoidance`,
-        });
-      }
     }
   }
 
@@ -100,7 +75,7 @@ export function buildProgress(player, matches) {
     insights.push({
       kind: 'note',
       metric: 'calibration',
-      text: `Latest match calibration residual is ${latest.calibrationQuality.residual_cm}cm - re-do the corner calibration for tighter numbers`,
+      text: 'In your latest match the court lines do not fit perfectly. Open the match and choose "Fix the court" to get better numbers.',
     });
   }
 
@@ -113,7 +88,7 @@ export function buildProgress(player, matches) {
       insights.push({
         kind: totalWon >= totalLost ? 'improvement' : 'weakness',
         metric: 'point_deficit',
-        text: `Tracked points across ${pointsMatches.length} matches: ${totalWon} won — ${totalLost} lost`,
+        text: `Rallies over ${pointsMatches.length} matches: ${totalWon} won, ${totalLost} lost.`,
       });
     }
   }
@@ -124,22 +99,7 @@ export function buildProgress(player, matches) {
     series,
     latest,
     drillPlan: buildDrillPlan(insights, done),
-    deltas: series.length >= 2
-      ? {
-          vsPrevious: {
-            coverage: pct(latest.coverage, series[series.length - 2].coverage),
-            distancePerMin: pct(latest.distancePerMin, series[series.length - 2].distancePerMin),
-            avgSpeed: pct(latest.avgSpeed, series[series.length - 2].avgSpeed),
-            topSpeed: pct(latest.topSpeed, series[series.length - 2].topSpeed),
-          },
-          vsFirst: {
-            coverage: pct(latest.coverage, series[0].coverage),
-            distancePerMin: pct(latest.distancePerMin, series[0].distancePerMin),
-            avgSpeed: pct(latest.avgSpeed, series[0].avgSpeed),
-            topSpeed: pct(latest.topSpeed, series[0].topSpeed),
-          },
-        }
-      : null,
+    olderMatches: finished.length - done.length,
     insights,
   };
 }

@@ -16,3 +16,20 @@ export function ensureDataDirectories() {
     fs.mkdirSync(dir, { recursive: true });
   }
 }
+
+// Videos are stored with their full path. When the project folder moves, that
+// path is wrong but the file is still in the videos folder under the same name.
+export function findVideo(storedPath) {
+  if (!storedPath) return null;
+  if (fs.existsSync(storedPath)) return storedPath;
+  const here = path.join(VIDEOS_DIR, path.basename(storedPath));
+  return fs.existsSync(here) ? here : null;
+}
+
+export function readArtifact(matchId, name) {
+  try {
+    return JSON.parse(fs.readFileSync(path.join(ARTIFACTS_DIR, matchId, name), 'utf8'));
+  } catch {
+    return null;
+  }
+}

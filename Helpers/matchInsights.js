@@ -1,21 +1,13 @@
-import fs from 'fs';
-import path from 'path';
-import { ARTIFACTS_DIR } from '../Utils/paths.js';
+import { readArtifact } from '../Utils/paths.js';
+import { buildPlayerReport } from './playerReport.js';
 
 const OPENROUTER_URL = 'https://openrouter.ai/api/v1/chat/completions';
 
-function loadArtifact(matchId, name) {
-  try {
-    return JSON.parse(fs.readFileSync(path.join(ARTIFACTS_DIR, matchId, name), 'utf8'));
-  } catch {
-    return null;
-  }
-}
-
-function buildRallyContext(match) {
-  const shots = loadArtifact(match.id, 'shots.json');
-  const points = loadArtifact(match.id, 'points.json');
+// Rallies for the coach's note. Stroke names are only passed on where they were
+// tested (a high broadcast-like camera); a guess would become confident advice.
+function buildRallyContext(match, shots, points) {
   if (!shots?.rallies?.length) return null;
+  const trusted = shots.strokeNames === 'tested';
 
   const corrections = match.pointCorrections || {};
   const winnerOf = {};
@@ -30,16 +22,18 @@ function buildRallyContext(match) {
     rally: rally.id + 1,
     durationSec: Math.round((rally.endSec - rally.startSec) * 10) / 10,
     winner: winnerOf[rally.id] || 'unknown',
+    shots: rally.shots.length,
     corrected: corrections[String(rally.id)] !== undefined,
-    sequence: rally.shots.map(
-      (s) => `${s.player} ${s.stroke}${s.direction && s.direction !== 'straight' ? ` (${s.direction})` : ''}${s.hand === 'backhand' ? ' [bh]' : ''}`
-    ),
+    ...(trusted
+      ? { sequence: rally.shots.map((s) => `${s.player} ${s.stroke}${s.direction && s.direction !== 'straight' ? ` (${s.direction})` : ''}${s.hand === 'backhand' ? ' [bh]' : ''}`) }
+      : {}),
   }));
 
   return {
     rallyCount: shots.rallies.length,
     shuttleCoverage: shots.shuttleCoverage,
-    strokeMix: shots.strokeSummary,
+    strokeNames: trusted ? 'tested' : 'guess',
+    strokeMix: trusted ? shots.strokeSummary : null,
     pointSummary: points ? summary : null,
     corrected: Object.keys(corrections).length,
     digest,
@@ -47,8 +41,8 @@ function buildRallyContext(match) {
 }
 
 // Compact, evidence-carrying view of brain.json for the report + LLM prompt.
-function buildBrainContext(match) {
-  const brain = loadArtifact(match.id, 'brain.json');
+function buildBrainContext(match, shots) {
+  const brain = shots?.strokeNames === 'tested' ? readArtifact(match.id, 'brain.json') : null;
   if (!brain?.players) return null;
   const focusSide = match.playerSide || 'near';
   const oppSide = focusSide === 'near' ? 'far' : 'near';
@@ -80,51 +74,6 @@ function buildBrainContext(match) {
     gamePlan: (brain.gamePlan?.[focusSide] || []).map((g) => ({ text: g.text, why: g.why })),
     quality: brain.quality || null,
   };
-}
-
-function buildRallyWeaknesses(match, rallyContext, focusLabel) {
-  if (!rallyContext) return [];
-  const weaknesses = [];
-  const focusSide = match.playerSide;
-  const isSelf = match.analysisSubject === 'self';
-  const pronoun = isSelf ? 'You' : focusLabel || 'The focus player';
-
-  const lost = rallyContext.digest.filter(
-    (r) => r.winner && r.winner !== 'unknown' && r.winner !== focusSide
-  );
-  if (lost.length >= 3) {
-    const finalStrokes = {};
-    for (const rally of lost) {
-      const own = rally.sequence.filter((s) => s.startsWith(focusSide));
-      if (!own.length) continue;
-      const stroke = own[own.length - 1].replace(`${focusSide} `, '').split(' (')[0].split(' [')[0];
-      finalStrokes[stroke] = (finalStrokes[stroke] || 0) + 1;
-    }
-    const [topStroke, count] = Object.entries(finalStrokes).sort((a, b) => b[1] - a[1])[0] || [];
-    if (topStroke && count / lost.length >= 0.5 && topStroke !== 'unclear') {
-      weaknesses.push({
-        metric: 'losing_pattern',
-        severity: count / lost.length >= 0.7 ? 'high' : 'medium',
-        text: `${pronoun} lost ${count} of ${lost.length} decided rallies right after playing a ${topStroke}.`,
-        evidence: 'Pattern from rally-level stroke sequencing; verify the linked rallies in the breakdown.',
-      });
-    }
-  }
-
-  if (rallyContext.pointSummary) {
-    const won = rallyContext.pointSummary[focusSide] || 0;
-    const lostPts = rallyContext.pointSummary[focusSide === 'near' ? 'far' : 'near'] || 0;
-    if (won + lostPts >= 4 && lostPts > won) {
-      weaknesses.push({
-        metric: 'point_deficit',
-        severity: 'medium',
-        text: `${pronoun} lost the tracked points ${lostPts}–${won}.`,
-        evidence: `Auto-attributed rally winners${rallyContext.corrected ? ` with ${rallyContext.corrected} operator corrections` : ''}; confidence depends on shuttle-track coverage (${Math.round((rallyContext.shuttleCoverage || 0) * 100)}%).`,
-      });
-    }
-  }
-
-  return weaknesses;
 }
 
 function round(value, digits = 1) {
@@ -176,145 +125,35 @@ function profilePlayer(match, player) {
   };
 }
 
-function addWeakness(weaknesses, metric, severity, text, evidence) {
-  weaknesses.push({ metric, severity, text, evidence });
-}
-
-function buildLocalWeaknesses(match, focus, opponent) {
-  if (!focus) return [];
-
-  const weaknesses = [];
-  const z = focus.zones;
-  const isSelf = match.analysisSubject === 'self';
-  const pronoun = isSelf ? 'You' : focus.label;
-
-  if (focus.coveragePercent !== null && focus.coveragePercent < 14) {
-    addWeakness(
-      weaknesses,
-      'court_coverage',
-      focus.coveragePercent < 10 ? 'high' : 'medium',
-      `${pronoun} covered only ${focus.coveragePercent}% of the court area.`,
-      'Low court coverage usually means the player is getting held in predictable lanes or is late recovering to base.'
-    );
-  }
-
-  if (opponent?.coveragePercent && focus.coveragePercent !== null) {
-    const gap = round(opponent.coveragePercent - focus.coveragePercent);
-    if (gap >= 5) {
-      addWeakness(
-        weaknesses,
-        'coverage_gap',
-        gap >= 10 ? 'high' : 'medium',
-        `${pronoun} covered ${gap}% less court than the opposite player.`,
-        'A large coverage gap can point to weaker recovery after shots, weaker directional changes, or shorter rally control.'
-      );
-    }
-  }
-
-  if (z.rear !== null && z.rear < 18) {
-    addWeakness(
-      weaknesses,
-      'rear_court',
-      z.rear < 10 ? 'high' : 'medium',
-      `${pronoun} spent only ${z.rear}% of tracked time in the rear court.`,
-      'This often points to trouble moving back for clears, lifts, and deep pressure.'
-    );
-  }
-
-  if (z.front !== null && z.front < 10) {
-    addWeakness(
-      weaknesses,
-      'front_court',
-      'medium',
-      `${pronoun} spent only ${z.front}% of tracked time in the front court.`,
-      'Low front-court presence can mean late net coverage or missed chances to pressure short replies.'
-    );
-  }
-
-  if (z.sideGap !== null && z.sideGap > 35) {
-    addWeakness(
-      weaknesses,
-      'side_bias',
-      z.sideGap > 50 ? 'high' : 'medium',
-      `${pronoun} had a ${z.sideGap}% left-right court-positioning gap.`,
-      'A heavy side bias can expose one wing and may show avoidance of a weaker side.'
-    );
-  }
-
-  if (focus.presence !== null && focus.presence < 80) {
-    addWeakness(
-      weaknesses,
-      'tracking_quality',
-      'low',
-      `${pronoun} was tracked in ${focus.presence}% of processed frames.`,
-      'Treat this readout carefully; camera angle, occlusion, or calibration can reduce tracking confidence.'
-    );
-  }
-
-  if (weaknesses.length === 0) {
-    addWeakness(
-      weaknesses,
-      'balance',
-      'low',
-      `${pronoun} did not show an obvious coverage weakness in this analysis.`,
-      'Look at shot quality and tactical decisions next; movement coverage alone may not explain the rally pattern.'
-    );
-  }
-
-  return weaknesses.slice(0, 5);
-}
-
-function buildLocalSummary(match, focus, opponent, weaknesses) {
-  const isSelf = match.analysisSubject === 'self';
-  const subject = isSelf ? 'your' : `${focus?.label || 'the focus player'}'s`;
-  const coverage = focus?.coveragePercent ?? 'unknown';
-  const oppCoverage = opponent?.coveragePercent ?? 'unknown';
-  const primary = weaknesses[0]?.metric?.replace(/_/g, ' ') || 'movement balance';
-
-  return `Singles analysis focused on ${subject} ${match.playerSide} side. Coverage was ${coverage}% versus ${oppCoverage}% for the other tracked player. The clearest movement signal is ${primary}.`;
-}
-
-function buildPrompt(match, profiles, weaknesses, rallyContext, brainContext) {
-  const focus = profiles.find((player) => player.side === match.playerSide);
-  const opponent = profiles.find((player) => player.side !== match.playerSide);
-
+function buildPrompt(report, rallyContext, brainContext) {
   return [
     {
       role: 'system',
       content:
-        'You are a badminton singles performance analyst. Use only the supplied movement metrics, rally data and brain analysis. Stroke labels, rally winners, patterns and technique indicators are automated estimates — treat low-coverage data cautiously. The gamePlan items are computed from measured evidence: you may rephrase or merge them, but never add tactics, shots or numbers that are not in the data. Never base a weakness on a single rally. When citing a rally, reference it as "rally N". Return concise JSON only.',
+        'You are a badminton coach writing a short note to a singles player who is not used to statistics. Use short everyday words and short sentences: no technical terms, no units except metres and seconds, no mention of tracking, data or software. Use only the facts supplied; never add tactics, shots or numbers that are not in them. If a list is empty, do not invent something to fill it. Never judge from a single rally, and do not mention the score, it may still be corrected. Return JSON only.',
     },
     {
       role: 'user',
       content: JSON.stringify({
-        task:
-          'Write a short, practical weakness readout for the focus player after a singles match analysis.',
-        match: {
-          title: match.title,
-          analysisSubject: match.analysisSubject,
-          focusSide: match.playerSide,
-          identityMethod: match.identityMethod,
-          note:
-            'Identity is chosen by side selection before upload; this is not face recognition.',
-        },
-        focus,
-        opponent,
+        task: report.self
+          ? 'Write the note to the player ("you").'
+          : `Write the note about ${report.name || 'the player'}, for the person who will play against or coach them.`,
+        facts: report.facts,
+        timeOnCourtPercent: report.zones,
+        whatStandsOut: report.notes.map(({ title, text, work }) => ({ title, text, work })),
         rallies: rallyContext,
-        localWeaknesses: weaknesses,
-        brain: brainContext,
+        shotsAndHabits: brainContext,
         outputShape: {
-          coachSummary: 'one paragraph, 45 words max',
-          priorities: ['three short action priorities; cite rally numbers where the rally data supports it'],
-          gamePlan: ['up to four plain-language tactics against this opponent, ONLY from brain.gamePlan'],
-          techniqueFocus: ['up to two technique or footwork cues, ONLY from brain.focus.findings; empty if none'],
-          caveat: 'one sentence about camera/calibration/shuttle-tracking limits if relevant',
+          coachSummary: 'two or three sentences, 45 words at most',
+          priorities: ['up to three things to work on, at most 15 words each, ONLY from whatStandsOut.work or shotsAndHabits; empty if there are none'],
+          gamePlan: ['up to three plain tactics, ONLY from shotsAndHabits.gamePlan; empty if none'],
         },
       }),
     },
   ];
 }
 
-async function fetchOpenRouterCoachReadout(match, profiles, weaknesses, rallyContext, brainContext) {
+async function fetchCoachNote(report, rallyContext, brainContext) {
   if (!process.env.OPENROUTER_API_KEY) return null;
 
   const model = process.env.OPENROUTER_MODEL || 'openai/gpt-4o-mini';
@@ -328,7 +167,7 @@ async function fetchOpenRouterCoachReadout(match, profiles, weaknesses, rallyCon
     },
     body: JSON.stringify({
       model,
-      messages: buildPrompt(match, profiles, weaknesses, rallyContext, brainContext),
+      messages: buildPrompt(report, rallyContext, brainContext),
       temperature: 0.25,
       // Reasoning models (gpt-oss etc.) spend tokens thinking before emitting
       // content; a tight budget returns an empty message. Keep headroom.
@@ -350,35 +189,32 @@ async function fetchOpenRouterCoachReadout(match, profiles, weaknesses, rallyCon
   try {
     return { model: data.model || model, ...JSON.parse(content) };
   } catch {
-    return { model: data.model || model, coachSummary: content, priorities: [], caveat: null };
+    return { model: data.model || model, coachSummary: content, priorities: [] };
   }
 }
 
 export async function buildMatchInsightReport(matchLike) {
   const match = typeof matchLike.toJSON === 'function' ? matchLike.toJSON() : matchLike;
-  const players = match.stats?.players || [];
-  const profiles = players.map((player) => profilePlayer(match, player));
+  const shots = readArtifact(match.id, 'shots.json');
+  const points = readArtifact(match.id, 'points.json');
+  const plain = buildPlayerReport(match, shots, points);
+  const profiles = (match.stats?.players || []).map((player) => profilePlayer(match, player));
   const focus = profiles.find((player) => player.side === match.playerSide) || profiles[0] || null;
-  const opponent = profiles.find((player) => player.side !== focus?.side) || null;
-  const rallyContext = buildRallyContext(match);
-  const brainContext = buildBrainContext(match);
-  const weaknesses = [
-    ...buildRallyWeaknesses(match, rallyContext, focus?.label),
-    ...buildLocalWeaknesses(match, focus, opponent),
-  ].slice(0, 6);
-  const summary = buildLocalSummary(match, focus, opponent, weaknesses);
+  const rallyContext = buildRallyContext(match, shots, points);
+  const brainContext = buildBrainContext(match, shots);
 
   const report = {
-    version: 3,
+    version: 4,
     generatedAt: new Date().toISOString(),
     scope: 'singles',
     analysisSubject: match.analysisSubject || 'self',
     identityMethod: match.identityMethod || 'side_selection',
     focusSide: match.playerSide,
     focusLabel: focus?.label || match.focusLabel || null,
-    summary,
+    summary: plain.headline,
     players: profiles,
-    weaknesses,
+    // read by the training plan (drills.js)
+    weaknesses: plain.notes.filter((n) => n.tone === 'watch').map((n) => ({ metric: n.key, severity: 'medium', text: n.text, evidence: null })),
     rallies: rallyContext
       ? {
           count: rallyContext.rallyCount,
@@ -393,18 +229,14 @@ export async function buildMatchInsightReport(matchLike) {
   };
 
   try {
-    const coach = await fetchOpenRouterCoachReadout(match, profiles, weaknesses, rallyContext, brainContext);
+    const coach = await fetchCoachNote(plain, rallyContext, brainContext);
     if (coach) {
       report.coach = coach;
       report.source = 'openrouter';
     }
   } catch (error) {
-    report.coach = {
-      error: error.message,
-      coachSummary: null,
-      priorities: [],
-      caveat: 'AI coach summary was unavailable; local movement metrics are still shown.',
-    };
+    // The report is complete without the note.
+    console.error(`Coach note unavailable: ${error.message}`);
     report.source = 'local_with_openrouter_error';
   }
 

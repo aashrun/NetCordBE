@@ -1,10 +1,11 @@
 import { execFile } from 'child_process';
 import fs from 'fs';
 import path from 'path';
-import { ARTIFACTS_DIR } from '../Utils/paths.js';
+import { ARTIFACTS_DIR, findVideo, readArtifact } from '../Utils/paths.js';
 import { Match, Player } from '../Models/index.js';
 import { enqueue } from '../Helpers/jobs.js';
 import { buildMatchInsightReport } from '../Helpers/matchInsights.js';
+import { buildPlayerReport } from '../Helpers/playerReport.js';
 import { getCurrentAccount } from '../Helpers/accountScope.js';
 
 function artifactUrl(matchId, name) {
@@ -12,20 +13,23 @@ function artifactUrl(matchId, name) {
   return fs.existsSync(file) ? `/artifacts/${matchId}/${name}` : null;
 }
 
+const reportFor = (match) =>
+  buildPlayerReport(match, readArtifact(match.id, 'shots.json'), readArtifact(match.id, 'points.json'));
+
 export async function createMatch(req, res, next) {
   try {
-    if (!req.file) return res.status(400).json({ error: 'No video file in `video` field' });
+    if (!req.file) return res.status(400).json({ error: 'Please choose a video first.' });
 
     const account = await getCurrentAccount(req);
     if (!account) {
       fs.rmSync(req.file.path, { force: true });
-      return res.status(400).json({ error: 'Onboard first' });
+      return res.status(400).json({ error: 'Please set up your account first.' });
     }
 
     const player = await Player.findOne({ where: { id: req.body.playerId || '', accountId: account.id } });
     if (!player) {
       fs.rmSync(req.file.path, { force: true });
-      return res.status(400).json({ error: 'Valid playerId is required' });
+      return res.status(400).json({ error: 'Please choose whose match this is.' });
     }
 
     const match = await Match.create({
@@ -103,8 +107,10 @@ export async function getMatch(req, res, next) {
 
     const result = match.toJSON();
     delete result.videoPath;
+    result.report = match.status === 'done' ? reportFor(match) : null;
     result.artifacts = {
       thumb: artifactUrl(match.id, 'thumb.jpg'),
+      frame: artifactUrl(match.id, 'frame.jpg'),
       heatmap: artifactUrl(match.id, 'heatmap.png'),
       movementTrail: artifactUrl(match.id, 'movement_trail.png'),
       overlayVideo: artifactUrl(match.id, 'overlay.mp4'),
@@ -145,7 +151,7 @@ export async function getMatchFrame(req, res, next) {
             '-ss',
             String(seekSeconds),
             '-i',
-            match.videoPath,
+            findVideo(match.videoPath) || match.videoPath,
             '-frames:v',
             '1',
             '-vf',
@@ -183,7 +189,8 @@ export async function saveCalibration(req, res, next) {
       );
 
     if (!valid) {
-      return res.status(400).json({ error: 'corners must be 4 [x,y] pairs normalized to the frame (-3 to 4 allows off-screen corners of partial views)' });
+      // each corner as a share of the picture; -3 to 4 allows corners outside it
+      return res.status(400).json({ error: 'Please mark all four corners of the court.' });
     }
 
     const dir = path.join(ARTIFACTS_DIR, match.id);
@@ -214,7 +221,7 @@ export async function reprocessMatch(req, res, next) {
     const player = await Player.findOne({ where: { id: match.playerId, accountId: account?.id || '' } });
     if (!player) return res.status(404).json({ error: 'Match not found' });
     if (['queued', 'processing', 'analyzing'].includes(match.status)) {
-      return res.status(409).json({ error: 'This match is already being processed' });
+      return res.status(409).json({ error: 'This match is already being read. Please wait until it is ready.' });
     }
 
     const dir = path.join(ARTIFACTS_DIR, match.id);
@@ -277,7 +284,7 @@ export async function correctRallyWinner(req, res, next) {
       stats: { ...match.stats, pointSummary: summary, pointSummaryCorrected: Object.keys(corrections).length > 0 },
     });
 
-    return res.json({ ok: true, pointCorrections: corrections, pointSummary: summary });
+    return res.json({ ok: true, pointCorrections: corrections, pointSummary: summary, report: reportFor(match) });
   } catch (error) {
     return next(error);
   }
@@ -347,9 +354,9 @@ export async function deleteMatch(req, res, next) {
     const player = await Player.findOne({ where: { id: match.playerId, accountId: account?.id || '' } });
     if (!player) return res.status(404).json({ error: 'Match not found' });
 
-    const videoPath = match.videoPath;
+    const videoPath = findVideo(match.videoPath);
     await match.destroy();
-    fs.rmSync(videoPath, { force: true });
+    if (videoPath) fs.rmSync(videoPath, { force: true });
     fs.rmSync(path.join(ARTIFACTS_DIR, req.params.id), { recursive: true, force: true });
 
     return res.json({ ok: true });

@@ -1,12 +1,14 @@
 import { spawn } from 'child_process';
 import path from 'path';
 import fs from 'fs';
-import { ARTIFACTS_DIR, ML_DIR, PYTHON_BIN } from '../Utils/paths.js';
+import { ARTIFACTS_DIR, ML_DIR, PYTHON_BIN, findVideo } from '../Utils/paths.js';
 import { Match, Op } from '../Models/index.js';
 import { buildMatchInsightReport } from './matchInsights.js';
 
 const queue = [];
 let running = false;
+
+const UNKNOWN_PROBLEM = 'Something went wrong while reading this video. Press "Try again". If it happens a second time, the video itself needs a closer look.';
 
 export function enqueue(matchId, stage) {
   queue.push({ matchId, stage });
@@ -43,14 +45,21 @@ async function runStage({ matchId, stage }) {
   if (!match) return;
 
   if (!fs.existsSync(PYTHON_BIN)) {
-    await match.update({ status: 'failed', error: 'Python env missing in NetCordML (see README)' });
+    await match.update({ status: 'failed', error: 'The video reader is not set up on this computer (NetCordML/README, "Setup").' });
     return;
   }
+
+  const videoPath = findVideo(match.videoPath);
+  if (!videoPath) {
+    await match.update({ status: 'failed', error: 'The video file of this match is gone. Please upload it again.' });
+    return;
+  }
+  if (videoPath !== match.videoPath) await match.update({ videoPath });
 
   const outDir = path.join(ARTIFACTS_DIR, matchId);
   fs.mkdirSync(outDir, { recursive: true });
 
-  const args = ['run.py', '--input', match.videoPath, '--output-dir', outDir, '--stage', stage];
+  const args = ['run.py', '--input', videoPath, '--output-dir', outDir, '--stage', stage];
   if (match.maxFrames) args.push('--max-frames', String(match.maxFrames));
   if (stage === 'analyze' && ['near', 'far'].includes(match.playerSide)) args.push('--focus-side', match.playerSide);
 
@@ -66,9 +75,21 @@ async function runStage({ matchId, stage }) {
   await new Promise((resolve) => {
     const child = spawn(PYTHON_BIN, args, { cwd: ML_DIR });
     let stderrTail = '';
+    let problem = null; // { message, fix }: something the person can fix, in words for them
+    let rest = '';
 
     child.stdout.on('data', (buf) => {
-      for (const line of buf.toString().split('\n')) {
+      const lines = (rest + buf.toString()).split('\n');
+      rest = lines.pop();
+      for (const line of lines) {
+        if (line.startsWith('PROBLEM ')) {
+          try {
+            problem = JSON.parse(line.slice(8));
+          } catch {
+            // Falls back to the general message below.
+          }
+          continue;
+        }
         if (!line.startsWith('PROGRESS ')) continue;
         try {
           const progress = JSON.parse(line.slice(9));
@@ -95,11 +116,15 @@ async function runStage({ matchId, stage }) {
       if (!freshMatch) return resolve();
 
       if (code !== 0) {
+        // The person sees a sentence; the technical story goes to the log.
+        console.error(`[job ${matchId}/${stage}] failed (${code})\n${stderrTail}`);
+        fs.writeFileSync(path.join(outDir, 'error.log'), stderrTail);
+        const markAgain = problem?.fix === 'corners';
+        if (markAgain) fs.rmSync(path.join(outDir, 'corners.json'), { force: true });
         await freshMatch.update({
-          status: 'failed',
-          error: `pipeline ${stage} exited ${code}: ${stderrTail.slice(-600)}`,
+          status: markAgain ? 'awaiting_calibration' : 'failed',
+          error: problem?.message || UNKNOWN_PROBLEM,
         });
-        console.error(`[job ${matchId}/${stage}] failed (${code})`);
         return resolve();
       }
 
@@ -149,7 +174,8 @@ async function runStage({ matchId, stage }) {
     });
 
     child.on('error', async (err) => {
-      await match.update({ status: 'failed', error: `spawn error: ${err.message}` });
+      console.error(`[job ${matchId}/${stage}] could not start: ${err.message}`);
+      await match.update({ status: 'failed', error: UNKNOWN_PROBLEM });
       resolve();
     });
   });

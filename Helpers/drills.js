@@ -1,57 +1,74 @@
-// Weakness metric -> drill library. Deterministic and explainable: every
-// drill cites which detected signal put it on the plan. The LLM coach can
-// phrase advice, but the training plan itself stays rule-based.
+// What the report found -> an exercise. Fixed and explainable: every exercise
+// says which finding put it on the plan. Keys are the notes of playerReport.js
+// and the trends of insights.js.
 
 const DRILL_LIBRARY = {
+  ran_more: {
+    title: 'Make them run',
+    protocol: 'Play games to 11 where you may only aim at the four corners. Step back to the middle after every shot.',
+    why: 'You ran clearly more than your opponent.',
+    weight: 3,
+  },
   rear_court: {
-    title: 'Rear-court depth circuit',
-    protocol: '4x2min multi-shuttle: alternate deep forehand/backhand corners, recover to base between feeds. 60s rest.',
-    why: 'Low rear-court presence — opponents can pin you mid-court with length.',
+    title: 'Get to the back corners',
+    protocol: '4 rounds of 2 minutes: a partner feeds to your two back corners in turn. Back to the middle after every shot. 1 minute rest.',
+    why: 'You were hardly ever at the back of the court.',
     weight: 3,
   },
-  backhand_side: {
-    title: 'Backhand-corner ladder',
-    protocol: '3x10 round-the-head clears from the backhand corner, then 3x10 backhand drops. Finish with 2min shadow footwork to that corner.',
-    why: 'Positioning skews away from the backhand side.',
+  pushed_back: {
+    title: 'Back, then straight to the middle',
+    protocol: '3 rounds of 10 high shots to the back. After each one, step forward and touch the middle before the next.',
+    why: 'You spent a lot of the rally time at the back.',
     weight: 3,
   },
-  losing_pattern: {
-    title: 'Pattern-breaking rally drill',
-    protocol: 'Conditioned games: the stroke that keeps losing you rallies is banned — force yourself onto alternatives for 3 games to 11.',
-    why: 'A single stroke precedes most of your lost rallies.',
-    weight: 4,
+  front_court: {
+    title: 'Early to the net',
+    protocol: '3 rounds of 10: start in the middle, lunge to a front corner, take the shuttle near the top of the net, push back to the middle.',
+    why: 'You were hardly ever close to the net.',
+    weight: 3,
+  },
+  side_bias: {
+    title: 'Work on the open side',
+    protocol: '3 rounds of 10 shots on the side you use less, then 2 minutes of footwork to that side without a shuttle.',
+    why: 'You stayed mostly on one side of the court.',
+    weight: 3,
+  },
+  tired: {
+    title: 'Fast to the end',
+    protocol: '8 rounds: 30 seconds of fast footwork to all six corners, 30 seconds rest. Add one round every week.',
+    why: 'You moved slower at the end than at the start.',
+    weight: 3,
+  },
+  short_rallies: {
+    title: 'The first four shots',
+    protocol: '20 serves and 20 returns, then play points that stop after the fourth shot.',
+    why: 'You lost most of the short rallies.',
+    weight: 3,
+  },
+  long_rallies: {
+    title: 'Win the long ones',
+    protocol: 'Play points to 5 where a point only counts after eight shots. When under pressure, play high and deep.',
+    why: 'You lost most of the long rallies.',
+    weight: 3,
   },
   point_deficit: {
-    title: 'Rally-closing pressure sets',
-    protocol: 'Play 5 points starting every rally at 8-8: serve, third-shot attack, finish. Track conversion.',
-    why: 'Losing more tracked points than you win.',
-    weight: 2,
-  },
-  coverage: {
-    title: 'Six-corner shadow footwork',
-    protocol: '5x45s shadow covering all six corners from base, split-step on every imaginary opponent contact. 45s rest.',
-    why: 'Court coverage is trending down.',
-    weight: 2,
-  },
-  distancePerMin: {
-    title: 'Work-rate intervals',
-    protocol: '8x30s fast multi-shuttle anywhere-feeds with 30s rest — sustain movement output across the set.',
-    why: 'Work rate (distance per minute) is trending down.',
+    title: 'Close out the game',
+    protocol: 'Play games that start at 17-17. Count how often you win them.',
+    why: 'You lost more rallies than you won.',
     weight: 2,
   },
   avgSpeed: {
-    title: 'First-step acceleration drill',
-    protocol: '10x baseline-to-net sprints triggered by a partner call, focus on split-step timing and first two steps.',
-    why: 'Average movement speed is trending down.',
+    title: 'Quick first step',
+    protocol: '10 short sprints from the middle to a corner, started by a partner calling the corner. Small hop just before you go.',
+    why: 'Your usual speed on court is going down.',
     weight: 2,
   },
   topSpeed: {
-    title: 'Explosive lunge matrix',
-    protocol: '4x6 max-effort lunges to alternating front corners with full recovery — quality over volume.',
-    why: 'Top speed is trending down.',
+    title: 'Strong lunges',
+    protocol: '4 rounds of 6 lunges to the front corners as fast as you can, with a full rest in between.',
+    why: 'Your fastest moves are getting slower.',
     weight: 1,
   },
-  calibration: null, // data-quality note, not trainable
 };
 
 export function buildDrillPlan(progressInsights, recentMatches) {

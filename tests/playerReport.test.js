@@ -1,0 +1,85 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { buildPlayerReport } from '../Helpers/playerReport.js';
+
+const evenZones = { front_left: 7, front_right: 7, mid_left: 30, mid_right: 30, rear_left: 13, rear_right: 13 };
+
+function match(over = {}, rallies = 14) {
+  const each = (m) => Array.from({ length: rallies }, () => m);
+  return {
+    playerSide: 'near', analysisSubject: 'self', player: { name: 'Asha' }, pointCorrections: {},
+    court: { report: { expected: { near: { distance_percent: 2 }, far: { distance_percent: 4 } } } },
+    stats: {
+      rallies: { count: rallies, seconds: rallies * 5, average_shots: 6 },
+      players: [
+        { side: 'near', distance_m: 120, top_speed_mps: 3, in_rallies: { distance_m: 100, distance_per_rally_m: each(7), top_speed_mps: 3, zones: evenZones } },
+        { side: 'far', distance_m: 120, top_speed_mps: 3, in_rallies: { distance_m: 100, distance_per_rally_m: each(7), top_speed_mps: 3, zones: evenZones } },
+      ],
+    },
+    ...over,
+  };
+}
+const shotsOf = (counts) => ({
+  strokeNames: 'guess',
+  rallies: counts.map((n, i) => ({ id: i, startSec: i * 20, endSec: i * 20 + 5, shots: Array.from({ length: n }, () => ({})) })),
+});
+
+test('an even match claims nothing', () => {
+  const r = buildPlayerReport(match(), shotsOf(Array(14).fill(6)), null);
+  assert.deepEqual(r.notes, []);
+  assert.match(r.headline, /ran about the same/);
+  assert.equal(r.facts.perRallyM, 7.1);
+  assert.equal(r.score.open, 14);
+  assert.equal(r.strokes.trusted, false);
+  assert.equal(r.outdated, false);
+});
+
+test('running more is only said when it is clearly more than the measuring error', () => {
+  const m = match();
+  m.stats.players[0].in_rallies.distance_m = 108;
+  assert.equal(buildPlayerReport(m, shotsOf(Array(14).fill(6)), null).notes.length, 0);
+  m.stats.players[0].in_rallies.distance_m = 130;
+  const note = buildPlayerReport(m, shotsOf(Array(14).fill(6)), null).notes[0];
+  assert.equal(note.key, 'ran_more');
+  assert.match(note.text, /30% more than your opponent/);
+  m.court.report.expected.far.distance_percent = 18;                 // a poor camera angle: the same gap proves nothing
+  assert.equal(buildPlayerReport(m, shotsOf(Array(14).fill(6)), null).notes.length, 0);
+});
+
+test('winners come from the person first, then from the video', () => {
+  const points = { points: [{ rallyId: 0, winner: 'far' }, { rallyId: 1, winner: 'near' }, { rallyId: 2, winner: null }] };
+  const r = buildPlayerReport(match({ pointCorrections: { 0: 'near' } }, 3), shotsOf([4, 5, 6]), points);
+  assert.deepEqual(r.rallies.map((x) => [x.winner, x.winnerFrom]), [['you', 'person'], ['you', 'video'], [null, null]]);
+  assert.deepEqual([r.score.won, r.score.lost, r.score.open, r.score.known], [2, 0, 1, false]);
+  const far = buildPlayerReport(match({ playerSide: 'far' }, 3), shotsOf([4, 5, 6]), points);
+  assert.deepEqual(far.rallies.map((x) => x.winner), ['you', 'them', null]);
+});
+
+test('getting tired needs many rallies and a real drop', () => {
+  const m = match({}, 30);
+  m.stats.players[0].in_rallies.distance_per_rally_m = Array.from({ length: 30 }, (_, i) => (i < 15 ? 8 : 5.5) + (i % 3) * 0.3);
+  const keys = (x) => buildPlayerReport(x, shotsOf(Array(30).fill(6)), null).notes.map((n) => n.key);
+  assert.deepEqual(keys(m), ['tired']);
+  m.stats.players[0].in_rallies.distance_per_rally_m = Array.from({ length: 30 }, (_, i) => 4 + ((i * 7) % 9));
+  assert.deepEqual(keys(m), []);
+});
+
+test('long and short rallies are compared only with enough winners', () => {
+  const counts = Array.from({ length: 24 }, (_, i) => (i % 2 ? 12 : 3));
+  const points = { points: counts.map((n, i) => ({ rallyId: i, winner: n > 5 ? 'near' : i % 8 ? 'far' : 'near' })) };
+  const r = buildPlayerReport(match({}, 24), shotsOf(counts), points);
+  assert.equal(r.notes[0].key, 'short_rallies');
+  assert.match(r.notes[0].text, /12 of 12 rallies with 12 or more shots/);
+  assert.match(r.headline, /You won 15 of 24 rallies/);
+});
+
+test('about somebody else, and an old match', () => {
+  const m = match({ analysisSubject: 'other', focusLabel: 'Riya', court: {} });
+  m.stats.players[1].in_rallies.distance_m = 60;
+  m.court = {};
+  const r = buildPlayerReport(m, shotsOf(Array(14).fill(6)), null);
+  assert.match(r.headline, /Riya ran 67% more than the opponent/);
+  assert.equal(r.outdated, true);
+  assert.equal(r.name, 'Riya');
+  assert.match(buildPlayerReport({ ...m, stats: { players: [] } }, null, null).headline, /could not follow/);
+});
