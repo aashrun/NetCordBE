@@ -115,6 +115,7 @@ export async function getMatch(req, res, next) {
       movementTrail: artifactUrl(match.id, 'movement_trail.png'),
       overlayVideo: artifactUrl(match.id, 'overlay.mp4'),
       sourceVideo: artifactUrl(match.id, 'source.mp4'),
+      live: artifactUrl(match.id, 'live.json'),
       positions: artifactUrl(match.id, 'positions.json'),
       shots: artifactUrl(match.id, 'shots.json'),
       shuttle: artifactUrl(match.id, 'shuttle.json'),

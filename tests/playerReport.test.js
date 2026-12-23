@@ -73,6 +73,16 @@ test('long and short rallies are compared only with enough winners', () => {
   assert.match(r.headline, /You won 15 of 24 rallies/);
 });
 
+test('a short clip is not judged', () => {
+  const m = match({}, 1);
+  m.stats.players[0].in_rallies = { ...m.stats.players[0].in_rallies, distance_m: 60, zones: { ...evenZones, rear_left: 40, rear_right: 40, mid_left: 10, mid_right: 10, front_left: 0, front_right: 0 } };
+  const r = buildPlayerReport(m, shotsOf([11]), null);
+  assert.equal(r.enough, false);
+  assert.deepEqual(r.notes, []);
+  assert.equal(r.headline, 'A short clip with one rally.');
+  assert.equal(r.zones.back, 80);                                    // the numbers are still shown
+});
+
 test('about somebody else, and an old match', () => {
   const m = match({ analysisSubject: 'other', focusLabel: 'Riya', court: {} });
   m.stats.players[1].in_rallies.distance_m = 60;

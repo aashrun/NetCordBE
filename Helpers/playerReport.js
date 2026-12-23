@@ -87,6 +87,9 @@ export function buildPlayerReport(matchLike, shots, points) {
   const lost = rallies.filter((r) => r.winner === 'them').length;
   const open = rallies.length - won - lost;
   const scoreKnown = rallies.length >= 3 && open <= 0.3 * rallies.length;
+  // A few seconds of play show what happened in them, not how somebody plays.
+  const playSec = rallies.reduce((s, r) => s + r.seconds, 0);
+  const enough = rallies.length ? rallies.length >= 5 && playSec >= 40 : (match.meta?.duration_sec ?? 0) >= 120;
 
   const ran = you?.in_rallies?.distance_m ?? you?.distance_m ?? null;
   const theyRan = them?.in_rallies?.distance_m ?? them?.distance_m ?? null;
@@ -95,8 +98,8 @@ export function buildPlayerReport(matchLike, shots, points) {
   const errThem = (expected[other]?.distance_percent ?? 8) / 100;
   const margin = Math.max(0.1, 2 * Math.hypot(errYou, errThem));
   const ratio = ran && theyRan && Math.min(ran, theyRan) >= 20 ? ran / theyRan : null;
-  const moreYou = ratio && ratio > 1 + margin ? Math.round((ratio - 1) * 100) : null;
-  const moreThem = ratio && ratio < 1 / (1 + margin) ? Math.round((1 / ratio - 1) * 100) : null;
+  const moreYou = enough && ratio && ratio > 1 + margin ? Math.round((ratio - 1) * 100) : null;
+  const moreThem = enough && ratio && ratio < 1 / (1 + margin) ? Math.round((1 / ratio - 1) * 100) : null;
 
   const little = (p) => (p < 1 ? 'hardly any' : `only ${p}%`);
   const notes = [];
@@ -111,21 +114,22 @@ export function buildPlayerReport(matchLike, shots, points) {
       `${v.Them} ran ${moreThem}% more than ${v.you}. That usually means ${v.you} decided where the rally went.`);
   }
 
-  if (zones && zones.back < PRO.rear[0]) {
+  const usual = enough ? zones : null;             // where the player usually stood
+  if (usual && usual.back < PRO.rear[0]) {
     add('rear_court', 'watch', 'Hardly any time at the back',
       `${v.You} spent ${little(zones.back)} of the rally time in the back part of the court. Top players: ${PRO.rear[0]} to ${PRO.rear[1]}%.`,
       'Move behind the shuttle early on high shots, so it is in front of you when you hit it.');
-  } else if (zones && zones.back > PRO.rear[1]) {
+  } else if (usual && usual.back > PRO.rear[1]) {
     add('pushed_back', 'watch', 'Pushed to the back',
       `${v.You} spent ${zones.back}% of the rally time in the back part of the court. Top players: ${PRO.rear[0]} to ${PRO.rear[1]}%.`,
       'After a shot from the back, step forward to the middle right away.');
   }
-  if (zones && zones.front < PRO.front[0]) {
+  if (usual && usual.front < PRO.front[0]) {
     add('front_court', 'watch', 'Rarely at the net',
       `${v.You} spent ${little(zones.front)} of the rally time close to the net. Top players: ${PRO.front[0]} to ${PRO.front[1]}%.`,
       'Step in early on short shots and take the shuttle near the top of the net.');
   }
-  if (zones && Math.abs(zones.left - zones.right) > PRO.side) {
+  if (usual && Math.abs(usual.left - usual.right) > PRO.side) {
     const more = zones.left > zones.right ? 'left' : 'right';
     add('side_bias', 'watch', `Mostly on the ${more} side`,
       `${v.You} spent ${Math.max(zones.left, zones.right)}% of the rally time on ${v.your} ${more} side, so the other side is open more often.`,
@@ -173,6 +177,7 @@ export function buildPlayerReport(matchLike, shots, points) {
   else if (scoreKnown) headline = `${v.You} won ${won} of ${won + lost} rallies.`;
   else if (moreThem) headline = `${v.You} made ${v.them} run ${moreThem}% more.`;
   else if (moreYou) headline = `${v.You} ran ${moreYou}% more than ${v.them}.`;
+  else if (rallies.length && !enough) headline = `A short clip with ${rallies.length === 1 ? 'one rally' : `${rallies.length} rallies`}.`;
   else if (rallies.length) headline = `${rallies.length} rallies, and both players ran about the same.`;
   else headline = `${v.You} ran ${num(ran)} metres.`;
 
@@ -188,6 +193,7 @@ export function buildPlayerReport(matchLike, shots, points) {
     self: v.self,
     name: v.self ? match.player?.name || null : match.focusLabel || null,
     headline,
+    enough,
     facts: {
       ranM: num(ran),
       theyRanM: num(theyRan),
