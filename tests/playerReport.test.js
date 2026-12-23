@@ -46,6 +46,15 @@ test('running more is only said when it is clearly more than the measuring error
   assert.equal(buildPlayerReport(m, shotsOf(Array(14).fill(6)), null).notes.length, 0);
 });
 
+test('after a change of ends both players were measured on both halves', () => {
+  const m = match({ playerSide: 'far' });
+  assert.deepEqual(buildPlayerReport(m, null, null).expected, { you: { distance_percent: 4 }, them: { distance_percent: 2 } });
+  m.stats.ends = { changes: [312.5], alike: false };
+  assert.deepEqual(buildPlayerReport(m, null, null).expected, { you: { distance_percent: 3 }, them: { distance_percent: 3 } });
+  m.court = null;                                                    // a match from before the camera report
+  assert.deepEqual(buildPlayerReport(m, null, null).expected, { you: {}, them: {} });
+});
+
 test('winners come from the person first, then from the video', () => {
   const points = { points: [{ rallyId: 0, winner: 'far' }, { rallyId: 1, winner: 'near' }, { rallyId: 2, winner: null }] };
   const r = buildPlayerReport(match({ pointCorrections: { 0: 'near' } }, 3), shotsOf([4, 5, 6]), points);

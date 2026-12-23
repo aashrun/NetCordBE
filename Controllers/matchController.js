@@ -32,6 +32,7 @@ export async function createMatch(req, res, next) {
       return res.status(400).json({ error: 'Please choose whose match this is.' });
     }
 
+    const pickedAt = parseFloat(req.body.pickedAt);
     const match = await Match.create({
       id: req.matchId,
       playerId: player.id,
@@ -39,6 +40,7 @@ export async function createMatch(req, res, next) {
       filename: req.file.originalname,
       videoPath: req.file.path,
       playerSide: req.body.playerSide === 'far' ? 'far' : 'near',
+      pickedAt: pickedAt >= 0 ? pickedAt : null,
       analysisSubject: req.body.analysisSubject === 'other' ? 'other' : 'self',
       identityMethod: 'side_selection',
       focusLabel: (req.body.focusLabel || '').trim() || null,

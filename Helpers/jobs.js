@@ -62,6 +62,7 @@ async function runStage({ matchId, stage }) {
   const args = ['run.py', '--input', videoPath, '--output-dir', outDir, '--stage', stage];
   if (match.maxFrames) args.push('--max-frames', String(match.maxFrames));
   if (stage === 'analyze' && ['near', 'far'].includes(match.playerSide)) args.push('--focus-side', match.playerSide);
+  if (stage === 'analyze' && match.pickedAt != null) args.push('--focus-at', String(match.pickedAt));
 
   console.log(`[job ${matchId}/${stage}] ${PYTHON_BIN} ${args.join(' ')}`);
   await match.update({

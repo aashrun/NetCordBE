@@ -65,6 +65,10 @@ async function ensureApplicationSchema() {
     type: DataTypes.STRING,
     allowNull: true,
   });
+  await addColumn('matches', matchColumns, 'pickedAt', {
+    type: DataTypes.FLOAT,
+    allowNull: true,
+  });
   await addColumn('matches', matchColumns, 'aiInsights', {
     type: DataTypes.JSONB,
     allowNull: true,

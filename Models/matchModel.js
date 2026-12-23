@@ -5,6 +5,8 @@ export default function matchModel(sequelize, DataTypes) {
     filename: { type: DataTypes.STRING, allowNull: false },
     videoPath: { type: DataTypes.STRING, allowNull: false },
     playerSide: { type: DataTypes.ENUM('near', 'far'), defaultValue: 'near' },
+    // The second of the video at which the player stood on that side: later they change ends.
+    pickedAt: { type: DataTypes.FLOAT, allowNull: true },
     analysisSubject: { type: DataTypes.STRING, allowNull: false, defaultValue: 'self' },
     identityMethod: { type: DataTypes.STRING, allowNull: false, defaultValue: 'side_selection' },
     focusLabel: { type: DataTypes.STRING, allowNull: true },

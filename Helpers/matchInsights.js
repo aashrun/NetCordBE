@@ -91,7 +91,7 @@ function playerLabel(match, player) {
     if (match.analysisSubject === 'self') return match.player?.name || 'You';
     return match.focusLabel || 'Focus player';
   }
-  return player.side === 'near' ? 'Near player' : 'Far player';
+  return 'Opponent';
 }
 
 function profilePlayer(match, player) {

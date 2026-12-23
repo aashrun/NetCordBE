@@ -50,6 +50,18 @@ export function rallyRows(match, shots, points) {
   });
 }
 
+// How far off the numbers may be, for each player. The camera report has it for
+// each half of the court; players who changed ends were measured on both.
+function expectedErrors(match) {
+  const e = match.court?.report?.expected || {};
+  const side = match.playerSide || 'near';
+  const [mine, other] = [e[side] || {}, e[side === 'near' ? 'far' : 'near'] || {}];
+  if (!match.stats?.ends?.changes?.length) return { you: mine, them: other };
+  const both = Object.fromEntries(Object.keys({ ...mine, ...other }).filter((k) => mine[k] != null && other[k] != null)
+    .map((k) => [k, (mine[k] + other[k]) / 2]));
+  return { you: both, them: both };
+}
+
 function shares(zones) {
   if (!zones || zones.front_left == null) return null;
   const at = (...k) => k.reduce((s, key) => s + Number(zones[key] || 0), 0);
@@ -78,7 +90,7 @@ export function buildPlayerReport(matchLike, shots, points) {
   const you = players.find((p) => p.side === side) || null;
   const them = players.find((p) => p.side !== side) || null;
   const v = voice(match);
-  const expected = match.court?.report?.expected || {};
+  const expected = expectedErrors(match);
   const other = side === 'near' ? 'far' : 'near';
   const rallies = rallyRows(match, shots, points);
   const zones = shares(you?.in_rallies?.zones || you?.zones);
@@ -94,8 +106,8 @@ export function buildPlayerReport(matchLike, shots, points) {
   const ran = you?.in_rallies?.distance_m ?? you?.distance_m ?? null;
   const theyRan = them?.in_rallies?.distance_m ?? them?.distance_m ?? null;
   // the error of a ratio of two distances, doubled; never below a tenth
-  const errYou = (expected[side]?.distance_percent ?? 8) / 100;
-  const errThem = (expected[other]?.distance_percent ?? 8) / 100;
+  const errYou = (expected.you.distance_percent ?? 8) / 100;
+  const errThem = (expected.them.distance_percent ?? 8) / 100;
   const margin = Math.max(0.1, 2 * Math.hypot(errYou, errThem));
   const ratio = ran && theyRan && Math.min(ran, theyRan) >= 20 ? ran / theyRan : null;
   const moreYou = enough && ratio && ratio > 1 + margin ? Math.round((ratio - 1) * 100) : null;
@@ -210,6 +222,7 @@ export function buildPlayerReport(matchLike, shots, points) {
     zones,
     theirZones: shares(them?.in_rallies?.zones || them?.zones),
     score: { won, lost, open, known: scoreKnown },
+    expected,
     notes,
     rallies,
     strokes: { trusted: strokeNames === 'tested', you: topStrokes(side), them: topStrokes(other) },
