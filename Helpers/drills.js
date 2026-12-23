@@ -21,12 +21,6 @@ const DRILL_LIBRARY = {
     why: 'You spent a lot of the rally time at the back.',
     weight: 3,
   },
-  front_court: {
-    title: 'Early to the net',
-    protocol: '3 rounds of 10: start in the middle, lunge to a front corner, take the shuttle near the top of the net, push back to the middle.',
-    why: 'You were hardly ever close to the net.',
-    weight: 3,
-  },
   side_bias: {
     title: 'Work on the open side',
     protocol: '3 rounds of 10 shots on the side you use less, then 2 minutes of footwork to that side without a shuttle.',
@@ -49,6 +43,18 @@ const DRILL_LIBRARY = {
     title: 'Win the long ones',
     protocol: 'Play points to 5 where a point only counts after eight shots. When under pressure, play high and deep.',
     why: 'You lost most of the long rallies.',
+    weight: 3,
+  },
+  serve_loses: {
+    title: 'Serve, then be ready',
+    protocol: '30 low serves over a string 10 cm above the net. Then play points to 5 on your serve only.',
+    why: 'You lost most of the rallies you served.',
+    weight: 3,
+  },
+  return_loses: {
+    title: 'Attack the serve',
+    protocol: 'A partner serves 30 times. Step in early and place the return into one of the four corners, never back to the middle.',
+    why: 'You lost most of the rallies in which you received.',
     weight: 3,
   },
   point_deficit: {

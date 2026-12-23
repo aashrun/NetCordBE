@@ -7,10 +7,11 @@
 
 const KMH = 3.6;
 
-// How the time is spread in rallies of professional singles, measured with the
-// same pipeline (six player halves, NetCordML/bench). Outside these ranges is
-// unusual; inside is simply a style.
-export const PRO = { front: [3, 26], rear: [12, 42], side: 30 };
+// Share of the rally time (%) professional singles players spend at the back, measured
+// with the same pipeline (four players, two matches). Inside is simply a style; only
+// clearly outside is worth a word. The net is left out: they are there for 2 to 5% of
+// the time, too little to tell players apart. side: left against right.
+export const PRO = { back: [17, 38], clearly: 6, side: 30 };
 
 const num = (v, d = 0) => (v == null || Number.isNaN(Number(v)) ? null : Number(Number(v).toFixed(d)));
 const mean = (a) => a.reduce((s, v) => s + v, 0) / a.length;
@@ -43,7 +44,8 @@ export function rallyRows(match, shots, points) {
       seconds: num(r.endSec - r.startSec, 1),
       shots: r.shots.length,
       winner: winner ? (winner === side ? 'you' : 'them') : null,
-      winnerFrom: said ? 'person' : winner ? 'video' : null,
+      winnerFrom: said ? 'person' : winner ? (auto[r.id].winnerFrom === 'next serve' ? 'serve' : 'video') : null,
+      served: r.server ? (r.server === side ? 'you' : 'them') : null,
       youRanM: own[i] ?? null,
       theyRanM: other[i] ?? null,
     };
@@ -127,19 +129,14 @@ export function buildPlayerReport(matchLike, shots, points) {
   }
 
   const usual = enough ? zones : null;             // where the player usually stood
-  if (usual && usual.back < PRO.rear[0]) {
+  if (usual && usual.back < PRO.back[0] - PRO.clearly) {
     add('rear_court', 'watch', 'Hardly any time at the back',
-      `${v.You} spent ${little(zones.back)} of the rally time in the back part of the court. Top players: ${PRO.rear[0]} to ${PRO.rear[1]}%.`,
+      `${v.You} spent ${little(zones.back)} of the rally time in the back part of the court. Top players: ${PRO.back[0]} to ${PRO.back[1]}%.`,
       'Move behind the shuttle early on high shots, so it is in front of you when you hit it.');
-  } else if (usual && usual.back > PRO.rear[1]) {
+  } else if (usual && usual.back > PRO.back[1] + PRO.clearly) {
     add('pushed_back', 'watch', 'Pushed to the back',
-      `${v.You} spent ${zones.back}% of the rally time in the back part of the court. Top players: ${PRO.rear[0]} to ${PRO.rear[1]}%.`,
+      `${v.You} spent ${zones.back}% of the rally time in the back part of the court. Top players: ${PRO.back[0]} to ${PRO.back[1]}%.`,
       'After a shot from the back, step forward to the middle right away.');
-  }
-  if (usual && usual.front < PRO.front[0]) {
-    add('front_court', 'watch', 'Rarely at the net',
-      `${v.You} spent ${little(zones.front)} of the rally time close to the net. Top players: ${PRO.front[0]} to ${PRO.front[1]}%.`,
-      'Step in early on short shots and take the shuttle near the top of the net.');
   }
   if (usual && Math.abs(usual.left - usual.right) > PRO.side) {
     const more = zones.left > zones.right ? 'left' : 'right';
@@ -164,24 +161,39 @@ export function buildPlayerReport(matchLike, shots, points) {
   }
 
   const decided = rallies.filter((r) => r.winner);
+  const wins = (rows) => rows.filter((r) => r.winner === 'you').length;
+  const count = (rows) => `${wins(rows)} of ${rows.length}`;
+  // Which of two kinds of rallies went better, if the difference is too big to be chance.
+  const better = (a, b) => {
+    if (a.length < 6 || b.length < 6) return null;
+    const [p, q] = [wins(a) / a.length, wins(b) / b.length];
+    const se = Math.sqrt((p * (1 - p)) / a.length + (q * (1 - q)) / b.length);
+    if (Math.abs(p - q) < 0.25 || Math.abs(p - q) <= 1.6 * se) return null;
+    return p > q ? 'first' : 'second';
+  };
   if (decided.length >= 12) {
     const middle = [...decided].map((r) => r.shots).sort((a, b) => a - b)[Math.floor(decided.length / 2)];
     const long = decided.filter((r) => r.shots >= middle);
     const short = decided.filter((r) => r.shots < middle);
-    if (long.length >= 6 && short.length >= 6) {
-      const rate = (rows) => rows.filter((r) => r.winner === 'you').length / rows.length;
-      const [l, s] = [rate(long), rate(short)];
-      const se = Math.sqrt((l * (1 - l)) / long.length + (s * (1 - s)) / short.length);
-      if (Math.abs(l - s) >= 0.25 && Math.abs(l - s) > 1.6 * se) {
-        const better = l > s ? 'long' : 'short';
-        const count = (rows) => `${rows.filter((r) => r.winner === 'you').length} of ${rows.length}`;
-        add(better === 'long' ? 'short_rallies' : 'long_rallies', 'watch', `Better in ${better} rallies`,
-          `${v.You} won ${count(long)} rallies with ${middle} or more shots, and ${count(short)} of the shorter ones.`,
-          better === 'long'
-            ? 'The first four shots cost points: practise the serve, the return and the shot after it.'
-            : 'Long rallies cost points: be patient, play high and deep when under pressure, and wait for a short shot.');
-      }
+    const which = better(long, short);
+    if (which) {
+      add(which === 'first' ? 'short_rallies' : 'long_rallies', 'watch', `Better in ${which === 'first' ? 'long' : 'short'} rallies`,
+        `${v.You} won ${count(long)} rallies with ${middle} or more shots, and ${count(short)} of the shorter ones.`,
+        which === 'first'
+          ? 'The first four shots cost points: practise the serve, the return and the shot after it.'
+          : 'Long rallies cost points: be patient, play high and deep when under pressure, and wait for a short shot.');
     }
+  }
+  const serving = decided.filter((r) => r.served === 'you');
+  const receiving = decided.filter((r) => r.served === 'them');
+  const start = better(serving, receiving);
+  if (start) {
+    const bad = start === 'first' ? 'return' : 'serve';
+    add(`${bad}_loses`, 'watch', start === 'first' ? 'Better when serving' : 'Better when receiving',
+      `${v.You} won ${count(serving)} rallies on ${v.your} own serve, and ${count(receiving)} when ${v.them} served.`,
+      bad === 'return'
+        ? 'Practise the return: move in early, take the serve high, and place it away from the middle.'
+        : 'Practise the serve and the shot after it: low and close to the net, or high to the back line, and then be ready.');
   }
 
   let headline;
@@ -221,7 +233,10 @@ export function buildPlayerReport(matchLike, shots, points) {
     },
     zones,
     theirZones: shares(them?.in_rallies?.zones || them?.zones),
-    score: { won, lost, open, known: scoreKnown },
+    score: {
+      won, lost, open, known: scoreKnown,
+      serving: { won: wins(serving), of: serving.length }, receiving: { won: wins(receiving), of: receiving.length },
+    },
     expected,
     notes,
     rallies,

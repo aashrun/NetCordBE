@@ -56,9 +56,9 @@ test('after a change of ends both players were measured on both halves', () => {
 });
 
 test('winners come from the person first, then from the video', () => {
-  const points = { points: [{ rallyId: 0, winner: 'far' }, { rallyId: 1, winner: 'near' }, { rallyId: 2, winner: null }] };
+  const points = { points: [{ rallyId: 0, winner: 'far', winnerFrom: 'next serve' }, { rallyId: 1, winner: 'near', winnerFrom: 'next serve' }, { rallyId: 2, winner: null }] };
   const r = buildPlayerReport(match({ pointCorrections: { 0: 'near' } }, 3), shotsOf([4, 5, 6]), points);
-  assert.deepEqual(r.rallies.map((x) => [x.winner, x.winnerFrom]), [['you', 'person'], ['you', 'video'], [null, null]]);
+  assert.deepEqual(r.rallies.map((x) => [x.winner, x.winnerFrom]), [['you', 'person'], ['you', 'serve'], [null, null]]);
   assert.deepEqual([r.score.won, r.score.lost, r.score.open, r.score.known], [2, 0, 1, false]);
   const far = buildPlayerReport(match({ playerSide: 'far' }, 3), shotsOf([4, 5, 6]), points);
   assert.deepEqual(far.rallies.map((x) => x.winner), ['you', 'them', null]);
@@ -101,4 +101,27 @@ test('about somebody else, and an old match', () => {
   assert.equal(r.outdated, true);
   assert.equal(r.name, 'Riya');
   assert.match(buildPlayerReport({ ...m, stats: { players: [] } }, null, null).headline, /could not follow/);
+});
+
+test('time at the back is only worth a word clearly outside of what professionals do', () => {
+  const m = match();
+  const keys = (back) => {
+    m.stats.players[0].in_rallies.zones = { front_left: 1, front_right: 1, mid_left: (98 - back) / 2, mid_right: (98 - back) / 2, rear_left: back / 2, rear_right: back / 2 };
+    return buildPlayerReport(m, shotsOf(Array(14).fill(6)), null).notes.map((n) => n.key);
+  };
+  assert.deepEqual([6, 14, 26, 42, 52].map(keys), [['rear_court'], [], [], [], ['pushed_back']]);
+});
+
+test('who served is known, and whether serving or receiving went better', () => {
+  const shots = shotsOf(Array(20).fill(6));
+  shots.rallies.forEach((r, i) => { r.server = i % 2 ? 'far' : 'near'; });
+  const points = (won) => ({ points: shots.rallies.map((r, i) => ({ rallyId: i, winner: won(i) ? 'near' : 'far' })) });
+  const even = buildPlayerReport(match({}, 20), shots, points((i) => i % 4 < 2));
+  assert.deepEqual([even.rallies[0].served, even.rallies[1].served], ['you', 'them']);
+  assert.deepEqual(even.score.serving, { won: 5, of: 10 });
+  assert.deepEqual(even.notes, []);
+  const r = buildPlayerReport(match({}, 20), shots, points((i) => (i % 2 ? i < 4 : i < 16)));
+  assert.deepEqual([r.score.serving, r.score.receiving], [{ won: 8, of: 10 }, { won: 2, of: 10 }]);
+  assert.equal(r.notes[0].key, 'return_loses');
+  assert.match(r.notes[0].text, /won 8 of 10 rallies on your own serve, and 2 of 10 when your opponent served/);
 });
