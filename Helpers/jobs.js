@@ -4,6 +4,7 @@ import fs from 'fs';
 import { ARTIFACTS_DIR, ML_DIR, PYTHON_BIN, findVideo } from '../Utils/paths.js';
 import { Match, Op } from '../Models/index.js';
 import { buildMatchInsightReport } from './matchInsights.js';
+import { carryOver } from './corrections.js';
 
 const queue = [];
 let running = false;
@@ -58,6 +59,14 @@ async function runStage({ matchId, stage }) {
 
   const outDir = path.join(ARTIFACTS_DIR, matchId);
   fs.mkdirSync(outDir, { recursive: true });
+  const readJson = (name) => {
+    try {
+      return JSON.parse(fs.readFileSync(path.join(outDir, name), 'utf8'));
+    } catch {
+      return null;
+    }
+  };
+  const shotsBefore = stage === 'analyze' ? readJson('shots.json') : null;
 
   const args = ['run.py', '--input', videoPath, '--output-dir', outDir, '--stage', stage];
   if (match.maxFrames) args.push('--max-frames', String(match.maxFrames));
@@ -129,14 +138,6 @@ async function runStage({ matchId, stage }) {
         return resolve();
       }
 
-      const readJson = (name) => {
-        try {
-          return JSON.parse(fs.readFileSync(path.join(outDir, name), 'utf8'));
-        } catch {
-          return null;
-        }
-      };
-
       if (stage === 'perception') {
         const hasCorners = fs.existsSync(path.join(outDir, 'corners.json'));
         await freshMatch.update({
@@ -149,8 +150,13 @@ async function runStage({ matchId, stage }) {
       } else {
         const court = readJson('court.json');
         const stats = readJson('stats.json');
+        const corrections = carryOver(freshMatch, shotsBefore, readJson('shots.json'));
+        if (Object.keys(freshMatch.strokeCorrections || {}).length) {
+          fs.writeFileSync(path.join(outDir, 'stroke_corrections.json'), JSON.stringify(corrections.strokeCorrections, null, 2));
+        }
         const insightMatch = {
           ...freshMatch.toJSON(),
+          ...corrections,
           status: 'done',
           progressPct: 100,
           progressStage: 'done',
@@ -165,6 +171,7 @@ async function runStage({ matchId, stage }) {
           progressStage: 'done',
           court,
           stats,
+          ...corrections,
           aiInsights,
           aiInsightsStatus: aiInsights.source,
         });
