@@ -8,8 +8,8 @@
 const KMH = 3.6;
 
 // Share of the rally time (%) professional singles players spend at the back, measured
-// with the same pipeline (four players, two matches). Inside is simply a style; only
-// clearly outside is worth a word. The net is left out: they are there for 2 to 5% of
+// with the same pipeline (six players, three matches). Inside is simply a style; only
+// clearly outside is worth a word. The net is left out: they are there for 1 to 5% of
 // the time, too little to tell players apart. side: left against right.
 export const PRO = { back: [17, 38], clearly: 6, side: 30 };
 
