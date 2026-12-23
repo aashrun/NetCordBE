@@ -32,7 +32,7 @@ function buildRallyContext(match) {
     winner: winnerOf[rally.id] || 'unknown',
     corrected: corrections[String(rally.id)] !== undefined,
     sequence: rally.shots.map(
-      (s) => `${s.player} ${s.stroke}${s.direction !== 'straight' ? ` (${s.direction})` : ''}${s.hand === 'backhand' ? ' [bh]' : ''}`
+      (s) => `${s.player} ${s.stroke}${s.direction && s.direction !== 'straight' ? ` (${s.direction})` : ''}${s.hand === 'backhand' ? ' [bh]' : ''}`
     ),
   }));
 
@@ -43,6 +43,42 @@ function buildRallyContext(match) {
     pointSummary: points ? summary : null,
     corrected: Object.keys(corrections).length,
     digest,
+  };
+}
+
+// Compact, evidence-carrying view of brain.json for the report + LLM prompt.
+function buildBrainContext(match) {
+  const brain = loadArtifact(match.id, 'brain.json');
+  if (!brain?.players) return null;
+  const focusSide = match.playerSide || 'near';
+  const oppSide = focusSide === 'near' ? 'far' : 'near';
+  const pick = (side) => {
+    const p = brain.players[side];
+    if (!p) return null;
+    const findings = [
+      ...(p.movement?.findings || []),
+      ...(p.footwork?.findings || []),
+      ...(p.technique?.findings || []),
+    ].map((f) => ({ text: f.text, evidence: f.evidence, severity: f.severity }));
+    return {
+      shots: p.shots,
+      handedness: p.handedness?.hand || null,
+      style: p.style
+        ? { primary: p.style.primary, headline: p.style.headline, traits: (p.style.traits || []).slice(0, 3).map((t) => t.text) }
+        : null,
+      patterns: (p.patterns || [])
+        .filter((x) => x.confidence !== 'low')
+        .slice(0, 5)
+        .map((x) => ({ text: x.text, support: x.support, confidence: x.confidence })),
+      predictability: p.predictions?.predictability || null,
+      findings: findings.slice(0, 5),
+    };
+  };
+  return {
+    focus: pick(focusSide),
+    opponent: pick(oppSide),
+    gamePlan: (brain.gamePlan?.[focusSide] || []).map((g) => ({ text: g.text, why: g.why })),
+    quality: brain.quality || null,
   };
 }
 
@@ -238,7 +274,7 @@ function buildLocalSummary(match, focus, opponent, weaknesses) {
   return `Singles analysis focused on ${subject} ${match.playerSide} side. Coverage was ${coverage}% versus ${oppCoverage}% for the other tracked player. The clearest movement signal is ${primary}.`;
 }
 
-function buildPrompt(match, profiles, weaknesses, rallyContext) {
+function buildPrompt(match, profiles, weaknesses, rallyContext, brainContext) {
   const focus = profiles.find((player) => player.side === match.playerSide);
   const opponent = profiles.find((player) => player.side !== match.playerSide);
 
@@ -246,7 +282,7 @@ function buildPrompt(match, profiles, weaknesses, rallyContext) {
     {
       role: 'system',
       content:
-        'You are a badminton singles performance analyst. Use only the supplied movement metrics and rally data. Stroke labels and rally winners are automated estimates — treat low-coverage data cautiously. Do not invent shots, scores, or tactics beyond the data. When citing a rally, reference it as "rally N". Return concise JSON only.',
+        'You are a badminton singles performance analyst. Use only the supplied movement metrics, rally data and brain analysis. Stroke labels, rally winners, patterns and technique indicators are automated estimates — treat low-coverage data cautiously. The gamePlan items are computed from measured evidence: you may rephrase or merge them, but never add tactics, shots or numbers that are not in the data. Never base a weakness on a single rally. When citing a rally, reference it as "rally N". Return concise JSON only.',
     },
     {
       role: 'user',
@@ -265,9 +301,12 @@ function buildPrompt(match, profiles, weaknesses, rallyContext) {
         opponent,
         rallies: rallyContext,
         localWeaknesses: weaknesses,
+        brain: brainContext,
         outputShape: {
           coachSummary: 'one paragraph, 45 words max',
           priorities: ['three short action priorities; cite rally numbers where the rally data supports it'],
+          gamePlan: ['up to four plain-language tactics against this opponent, ONLY from brain.gamePlan'],
+          techniqueFocus: ['up to two technique or footwork cues, ONLY from brain.focus.findings; empty if none'],
           caveat: 'one sentence about camera/calibration/shuttle-tracking limits if relevant',
         },
       }),
@@ -275,7 +314,7 @@ function buildPrompt(match, profiles, weaknesses, rallyContext) {
   ];
 }
 
-async function fetchOpenRouterCoachReadout(match, profiles, weaknesses, rallyContext) {
+async function fetchOpenRouterCoachReadout(match, profiles, weaknesses, rallyContext, brainContext) {
   if (!process.env.OPENROUTER_API_KEY) return null;
 
   const model = process.env.OPENROUTER_MODEL || 'openai/gpt-4o-mini';
@@ -289,7 +328,7 @@ async function fetchOpenRouterCoachReadout(match, profiles, weaknesses, rallyCon
     },
     body: JSON.stringify({
       model,
-      messages: buildPrompt(match, profiles, weaknesses, rallyContext),
+      messages: buildPrompt(match, profiles, weaknesses, rallyContext, brainContext),
       temperature: 0.25,
       // Reasoning models (gpt-oss etc.) spend tokens thinking before emitting
       // content; a tight budget returns an empty message. Keep headroom.
@@ -322,6 +361,7 @@ export async function buildMatchInsightReport(matchLike) {
   const focus = profiles.find((player) => player.side === match.playerSide) || profiles[0] || null;
   const opponent = profiles.find((player) => player.side !== focus?.side) || null;
   const rallyContext = buildRallyContext(match);
+  const brainContext = buildBrainContext(match);
   const weaknesses = [
     ...buildRallyWeaknesses(match, rallyContext, focus?.label),
     ...buildLocalWeaknesses(match, focus, opponent),
@@ -329,7 +369,7 @@ export async function buildMatchInsightReport(matchLike) {
   const summary = buildLocalSummary(match, focus, opponent, weaknesses);
 
   const report = {
-    version: 2,
+    version: 3,
     generatedAt: new Date().toISOString(),
     scope: 'singles',
     analysisSubject: match.analysisSubject || 'self',
@@ -347,12 +387,13 @@ export async function buildMatchInsightReport(matchLike) {
           shuttleCoverage: rallyContext.shuttleCoverage,
         }
       : null,
+    brain: brainContext,
     coach: null,
     source: 'local',
   };
 
   try {
-    const coach = await fetchOpenRouterCoachReadout(match, profiles, weaknesses, rallyContext);
+    const coach = await fetchOpenRouterCoachReadout(match, profiles, weaknesses, rallyContext, brainContext);
     if (coach) {
       report.coach = coach;
       report.source = 'openrouter';

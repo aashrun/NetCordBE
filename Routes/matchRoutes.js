@@ -9,6 +9,7 @@ import {
   getPositions,
   listMatches,
   saveCalibration,
+  reprocessMatch,
 } from '../Controllers/matchController.js';
 import { assignMatchId, uploadMatchVideo } from '../Helpers/uploads.js';
 
@@ -19,6 +20,7 @@ router.get('/', listMatches);
 router.get('/:id', getMatch);
 router.get('/:id/frame', getMatchFrame);
 router.post('/:id/calibration', saveCalibration);
+router.post('/:id/reprocess', reprocessMatch);
 router.post('/:id/rallies/:rallyId/winner', correctRallyWinner);
 router.post('/:id/rallies/:rallyId/shots/:shotIdx/stroke', correctShotStroke);
 router.get('/:id/positions', getPositions);

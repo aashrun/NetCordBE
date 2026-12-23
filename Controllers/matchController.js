@@ -114,6 +114,7 @@ export async function getMatch(req, res, next) {
       shuttle: artifactUrl(match.id, 'shuttle.json'),
       points: artifactUrl(match.id, 'points.json'),
       cornersAuto: artifactUrl(match.id, 'corners_auto.json'),
+      brain: artifactUrl(match.id, 'brain.json'),
     };
 
     return res.json(result);
@@ -178,11 +179,11 @@ export async function saveCalibration(req, res, next) {
       Array.isArray(corners) &&
       corners.length === 4 &&
       corners.every((corner) =>
-        Array.isArray(corner) && corner.length === 2 && corner.every((value) => value >= 0 && value <= 1)
+        Array.isArray(corner) && corner.length === 2 && corner.every((value) => value >= -3 && value <= 4)
       );
 
     if (!valid) {
-      return res.status(400).json({ error: 'corners must be 4 [x,y] pairs normalized to 0-1' });
+      return res.status(400).json({ error: 'corners must be 4 [x,y] pairs normalized to the frame (-3 to 4 allows off-screen corners of partial views)' });
     }
 
     const dir = path.join(ARTIFACTS_DIR, match.id);
@@ -196,6 +197,47 @@ export async function saveCalibration(req, res, next) {
     }
 
     return res.json({ ok: true, queued: perceptionDone });
+  } catch (error) {
+    return next(error);
+  }
+}
+
+// Re-run the whole pipeline (perception + automatic court detection, then
+// analysis) - for a match that is waiting for manual calibration or failed,
+// or after the pipeline improved. Manual corners are kept unless the caller
+// asks for automatic detection again.
+export async function reprocessMatch(req, res, next) {
+  try {
+    const match = await Match.findByPk(req.params.id);
+    if (!match) return res.status(404).json({ error: 'Match not found' });
+    const account = await getCurrentAccount(req);
+    const player = await Player.findOne({ where: { id: match.playerId, accountId: account?.id || '' } });
+    if (!player) return res.status(404).json({ error: 'Match not found' });
+    if (['queued', 'processing', 'analyzing'].includes(match.status)) {
+      return res.status(409).json({ error: 'This match is already being processed' });
+    }
+
+    const dir = path.join(ARTIFACTS_DIR, match.id);
+    // analyzeOnly: perception outputs (pose, shuttle) are kept and only the
+    // analysis runs again - for pipeline improvements that are analysis-side.
+    const canAnalyzeOnly =
+      req.body?.analyzeOnly === true &&
+      fs.existsSync(path.join(dir, 'tracking.json')) &&
+      fs.existsSync(path.join(dir, 'corners.json'));
+    if (canAnalyzeOnly) {
+      await match.update({ status: 'analyzing', progressPct: 0, progressStage: null, error: null });
+      enqueue(match.id, 'analyze');
+      return res.json({ ok: true, stage: 'analyze' });
+    }
+    if (req.body?.autoCalibrate !== false) {
+      for (const name of ['corners.json', 'corners_auto.json']) {
+        const file = path.join(dir, name);
+        if (fs.existsSync(file)) fs.unlinkSync(file);
+      }
+    }
+    await match.update({ status: 'queued', progressPct: 0, progressStage: null, error: null });
+    enqueue(match.id, 'perception');
+    return res.json({ ok: true, stage: 'perception' });
   } catch (error) {
     return next(error);
   }
@@ -241,11 +283,13 @@ export async function correctRallyWinner(req, res, next) {
   }
 }
 
+// Labels the classifier emits (v2) plus legacy rule-engine labels, so old
+// matches stay correctable.
 const STROKE_LABELS = [
-  'short serve', 'flick serve',
+  'short serve', 'long serve', 'flick serve',
   'smash', 'half smash', 'drop', 'clear', 'rear attack',
-  'dribble', 'cross net', 'lift', 'flat lift', 'push', 'attacking push', 'tap', 'net shot',
-  'block', 'cross convert', 'drive', 'mid shot', 'unclear',
+  'net shot', 'dribble', 'cross net', 'block', 'cross convert',
+  'lift', 'flat lift', 'push', 'attacking push', 'tap', 'drive', 'mid shot', 'unclear',
 ];
 
 export async function correctShotStroke(req, res, next) {
