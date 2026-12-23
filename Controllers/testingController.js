@@ -21,13 +21,13 @@ const LAB_STAGES = {
     slug: 'court-lines',
     title: 'Court line detection and calibration',
     inputs: ['frame.jpg', 'thumb.jpg', 'corners.json', 'corners_auto.json', 'court.json'],
-    productionTargets: ['NetCordML/services/court_detect.py', 'NetCordML/services/court_geometry.py'],
+    productionTargets: ['NetCordML/services/court_search.py', 'NetCordML/services/court_camera.py'],
   },
   3: {
     slug: 'player-pose',
     title: 'Player pose detection',
     inputs: ['video', 'meta.json'],
-    productionTargets: ['NetCordML/run.py:run_perception_stage (pose block)'],
+    productionTargets: ['NetCordML/services/people.py:track_people'],
   },
   4: {
     slug: 'shuttle-tracking',
@@ -38,8 +38,8 @@ const LAB_STAGES = {
   5: {
     slug: 'player-identity',
     title: 'Player identity and filtering',
-    inputs: ['tracks_raw.json.gz', 'track_colors.json', 'court.json', 'meta.json', 'tracking.json', 'positions.json'],
-    productionTargets: ['NetCordML/run.py:select_players_by_court'],
+    inputs: ['people.npz', 'cuts.json', 'court.json', 'meta.json', 'tracking.json', 'positions.json'],
+    productionTargets: ['NetCordML/services/players.py:choose', 'NetCordML/services/players.py:locate'],
   },
   6: {
     slug: 'rally-boundaries',
