@@ -12,6 +12,7 @@ One job per file:
 | `Helpers/ownMatch.js` | Every request about a match first checks that it belongs to the person who asks. |
 | `Helpers/reading/` | The video reader: `jobs.js` the queue (one video at a time), `pipeline.js` starts `run.py` and passes on its progress, `matchFiles.js` the files of a match, `told.js` what the user said about the score, `scorekeeping.js` counts it again, `corrections.js` keeps corrections with the right rally when a video is read again. |
 | `Helpers/report/` | The report in plain words: `playerReport.js` puts it together from the headline, the notes on movement, rallies and mistakes, and the rows of all rallies. `matchInsights.js` writes the coach's note. |
+| `Helpers/lab/` | The Lab, where something new can be tried for one stage of the reader: `stages.js` what each stage gets, `workspace.js` the folder of an experiment, `runners.js` runs a candidate or grades a match. |
 | `Models/` | The tables. New columns are added when the backend starts. |
 
 The numbers come from the files the reader leaves in `data/artifacts/<match>/`. The most important one is `match.json`: every
