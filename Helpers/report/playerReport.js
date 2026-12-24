@@ -47,6 +47,12 @@ function whoRanMore(ran, theyRan, expected) {
   };
 }
 
+// Of the rallies that gave a point, as in the comparison with the best (NetCordML/match/level.py).
+function averageShots(rallies) {
+  const counted = rallies.filter((r) => r.point);
+  return counted.length ? num(counted.reduce((sum, r) => sum + r.shots, 0) / counted.length, 1) : null;
+}
+
 // The report of a match, from the files the video reader left for it.
 export const reportOf = (match) =>
   buildPlayerReport(match, { shots: readFile(match, 'shots.json'), points: readFile(match, 'points.json'), book: readFile(match, 'match.json') });
@@ -99,7 +105,7 @@ export function buildPlayerReport(matchLike, { shots = null, points = null, book
       theirTopKmh: them ? num((them.in_rallies?.top_speed_mps ?? them.top_speed_mps) * KMH, 1) : null,
       rallies: rallies.length,
       playSec: match.stats?.rallies?.seconds ?? null,
-      averageShots: match.stats?.rallies?.average_shots ?? null,
+      averageShots: averageShots(rallies) ?? match.stats?.rallies?.average_shots ?? null,
       mostShots: rallies.length ? Math.max(...rallies.map((r) => r.shots)) : null,
       longestSec: rallies.length ? Math.max(...rallies.map((r) => r.seconds)) : null,
       inRallies: Boolean(you?.in_rallies),

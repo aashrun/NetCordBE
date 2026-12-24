@@ -57,6 +57,8 @@ test('every rally comes with its score as the player sees it', () => {
   assert.deepEqual([r.rallies[0].youRanM, r.rallies[0].theyRanM, r.rallies[0].served], [12, 10, 'them']);
   assert.deepEqual([r.score.won, r.score.lost, r.score.open, r.score.sure], [1, 1, 0, true]);         // a rally that was played again is not open
   assert.equal(r.headline, 'The score when the video ends: 1–1.');
+  book.points[2].strokes = [{}];                                                                      // ... and does not count for the average length
+  assert.equal(buildPlayerReport(match(), { book }).facts.averageShots, 3);
 });
 
 test('the report for the other player is the same match seen from the other side', () => {
