@@ -59,6 +59,17 @@ test('every rally comes with its score as the player sees it', () => {
   assert.equal(r.headline, 'The score when the video ends: 1–1.');
 });
 
+test('the report for the other player is the same match seen from the other side', () => {
+  const book = { games: [{ game: 1, from: [0, 0], near: 2, far: 1, over: false, sure: 0.99 }], points: [point(0, [0, 0], 'near'), point(1, [1, 0], 'far'), point(2, [1, 1], 'near')] };
+  const scoring = { zero: false, start: [11, 10] };                                                  // "I had 11"
+  const [far, near] = ['far', 'near'].map((playerSide) => buildPlayerReport(match({ playerSide, scoring, pointCorrections: {} }), { book }));
+  assert.deepEqual([far.score.won, far.score.lost, far.headline], [1, 2, 'The score when the video ends: 1–2.']);
+  assert.deepEqual([near.score.won, near.score.lost, near.headline], [2, 1, 'The score when the video ends: 2–1.']);
+  assert.deepEqual(far.rallies.map((x) => x.winner), ['them', 'you', 'them']);
+  assert.deepEqual(near.rallies.map((x) => x.winner), ['you', 'them', 'you']);
+  assert.deepEqual(['far', 'near'].map((playerSide) => toldFor({ playerSide, scoring }).start), [[10, 11], [11, 10]]);
+});
+
 test('a mistake that comes back again and again becomes a note with something to practise', () => {
   const wrong = { mistake: 'far', kind: 'net', name: 'block', under: true };
   const points = [0, 1, 2].map((i) => point(i, [i, 0], 'near', wrong)).concat([point(3, [3, 0], 'near', { mistake: 'far', kind: 'long', name: 'clear' }), point(4, [4, 0], 'far', { mistake: 'near', kind: 'net', name: 'block' })]);

@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { getMatchFrame, saveCalibration } from '../Controllers/courtController.js';
 import { createMatch, deleteMatch, getMatch, listMatches } from '../Controllers/matchController.js';
 import { getPositions, reprocessMatch } from '../Controllers/readingController.js';
-import { correctRallyWinner, tellScore } from '../Controllers/scoreController.js';
+import { correctRallyWinner, switchPlayer, tellScore } from '../Controllers/scoreController.js';
 import { correctShotStroke } from '../Controllers/strokeController.js';
 import { guarded, ownMatch } from '../Helpers/ownMatch.js';
 import { assignMatchId, uploadMatchVideo } from '../Helpers/uploads.js';
@@ -20,6 +20,7 @@ router.post('/:id/calibration', guarded(saveCalibration));
 router.post('/:id/reprocess', guarded(reprocessMatch));
 router.get('/:id/positions', guarded(getPositions));
 router.post('/:id/score', guarded(tellScore));
+router.post('/:id/player', guarded(switchPlayer));
 router.post('/:id/rallies/:rallyId/winner', guarded(correctRallyWinner));
 router.post('/:id/rallies/:rallyId/shots/:shotIdx/stroke', guarded(correctShotStroke));
 

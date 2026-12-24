@@ -8,7 +8,7 @@ One job per file:
 | Folder | What it does |
 |---|---|
 | `Routes/` | Which address leads where. |
-| `Controllers/` | One file per part of a match: `matchController` upload, list, delete · `courtController` picture and corners · `readingController` read again · `scoreController` the score and who won a rally · `strokeController` the name of a stroke. `playerController`, `trainingController` … for the other pages. |
+| `Controllers/` | One file per part of a match: `matchController` upload, list, delete · `courtController` picture and corners · `readingController` read again · `scoreController` the score, who won a rally, which of the two the report is for · `strokeController` the name of a stroke. `playerController`, `trainingController` … for the other pages. |
 | `Helpers/ownMatch.js` | Every request about a match first checks that it belongs to the person who asks. |
 | `Helpers/reading/` | The video reader: `jobs.js` the queue (one video at a time), `pipeline.js` starts `run.py` and passes on its progress, `matchFiles.js` the files of a match, `told.js` what the user said about the score, `scorekeeping.js` counts it again, `corrections.js` keeps corrections with the right rally when a video is read again. |
 | `Helpers/report/` | The report in plain words: `playerReport.js` puts it together from the headline, the notes on movement, rallies and mistakes, and the rows of all rallies. `matchInsights.js` writes the coach's note. |
