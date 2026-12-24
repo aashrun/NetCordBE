@@ -23,6 +23,16 @@ test('a score that cannot be one is refused with a sentence', () => {
   assert.deepEqual(readScoring({ zero: true }, { zero: false, start: [3, 4], result: [[21, 17]] }).scoring, { zero: true, start: null, result: [[21, 17]] });
 });
 
+test('games go to 21 or to 15, and a result has to go with that', () => {
+  assert.equal(readScoring({ to: 15 }).scoring.to, 15);
+  assert.equal(readScoring({ to: 11 }).scoring.to, null);
+  assert.deepEqual(toldFor({ playerSide: 'near', scoring: { to: 15, result: [[15, 12]] } }), { to: 15, result: [[15, 12]] });
+  for (const result of [[15, 12], [16, 14], [21, 20], [21, 19]]) assert.equal(readScoring({ to: 15, result: [result] }).error, undefined);
+  for (const result of [[21, 17], [16, 15], [15, 14], [22, 20]]) assert.match(readScoring({ to: 15, result: [result] }).error, /to 15 cannot end/);
+  for (const result of [[21, 19], [20, 22], [30, 29]]) assert.equal(readScoring({ to: 21, result: [result] }).error, undefined);
+  assert.match(readScoring({ to: 21, result: [[15, 12]] }).error, /to 21 cannot end 15–12/);
+});
+
 test('the score is said as a fact only when it is sure', () => {
   const game = (you, them, sure = 1, over = true) => ({ you, them, sure, over, won: over ? you > them : null });
   assert.equal(scoreSentence([game(17, 21)], 'You'), 'You lost 17–21.');

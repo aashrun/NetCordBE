@@ -2,11 +2,13 @@
 // always [you, opponent]; the video reader knows the two as near and far and gets it as told.json
 // (NetCordML/match/told.py).
 //
-//   match.scoring            { zero, start: [you, opponent], game, result: [[you, opponent], ...], scores: { rallyId: [you, opponent] } }
+//   match.scoring            { zero, start: [you, opponent], game, to, result: [[you, opponent], ...], scores: { rallyId: [you, opponent] } }
+//                            to: how many points win a game, 21 or 15; null when nobody said it
 //   match.pointCorrections   { rallyId: 'near' | 'far' | 'none' }     who won it; 'none': it was no point (played again)
 
 export const NO_POINT = 'none';
-const MOST = 30; // points a player can have in a game
+const MOST_AT = { 21: 30, 15: 21 }; // how many points win a game: how many a player can have in the end
+const MOST = 30;
 
 const turn = ([you, opponent], side) => (side === 'far' ? [opponent, you] : [you, opponent]);
 export const forPlayer = turn; // [near, far] -> [you, opponent]: the same turn
@@ -14,6 +16,12 @@ export const forPlayer = turn; // [near, far] -> [you, opponent]: the same turn
 const points = (v) => Number.isInteger(v) && v >= 0 && v <= MOST;
 const isPair = (v) => Array.isArray(v) && v.length === 2 && v.every(points);
 const given = (v) => v !== undefined && v !== null && v !== '';
+
+// Can a game end like this? To 21: 21-19, 22-20 and 30-29, not 21-20.
+function canEnd([a, b], to) {
+  const [high, ahead] = [Math.max(a, b), Math.abs(a - b)];
+  return high === to ? ahead >= 2 : high > to && high <= MOST_AT[to] && (ahead === 2 || (ahead === 1 && high === MOST_AT[to]));
+}
 
 // What came with a request -> { scoring } or { error }, a sentence for the person.
 export function readScoring(raw, before = {}) {
@@ -33,6 +41,7 @@ export function readScoring(raw, before = {}) {
     scoring.start = given(said.start) ? said.start : null;
   }
   if ('game' in said) scoring.game = [1, 2, 3].includes(said.game) ? said.game : null;
+  if ('to' in said) scoring.to = said.to in MOST_AT ? Number(said.to) : null;
   if ('result' in said) {
     const result = (Array.isArray(said.result) ? said.result : []).filter(given);
     if (result.length > 3 || !result.every(isPair)) return { error: `The result of a game is two numbers from 0 to ${MOST}.` };
@@ -44,6 +53,8 @@ export function readScoring(raw, before = {}) {
     if (!scores.every(([id, v]) => /^\d+$/.test(id) && isPair(v))) return { error: `A score is two numbers from 0 to ${MOST}.` };
     scoring.scores = Object.fromEntries(scores);
   }
+  const wrong = scoring.to && (scoring.result || []).find((r) => !canEnd(r, scoring.to));
+  if (wrong) return { error: `A game to ${scoring.to} cannot end ${wrong.join('–')}.` };
   if (scoring.zero === true) scoring.start = null;
   return { scoring };
 }
@@ -57,6 +68,7 @@ export function toldFor(match, { aboutRallies = true } = {}) {
   if (typeof scoring.zero === 'boolean') told.zero = scoring.zero;
   if (scoring.start) told.start = turn(scoring.start, side);
   if (scoring.game) told.game = scoring.game;
+  if (scoring.to) told.to = scoring.to;
   if (scoring.result?.length) told.result = scoring.result.map((r) => turn(r, side));
   if (!aboutRallies) return told;
   const scores = Object.entries(scoring.scores || {}).map(([id, v]) => [id, turn(v, side)]);

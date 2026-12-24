@@ -19,7 +19,7 @@ async function workOutAgain(match, res, change) {
   return res.json({ ok: true, scoring: match.scoring, pointCorrections: match.pointCorrections, stats: match.stats, report, artifacts: artifactUrls(match) });
 }
 
-// { zero, start, game, result, scores }: only what is in the request changes (Helpers/reading/told.js)
+// { zero, start, game, to, result, scores }: only what is in the request changes (Helpers/reading/told.js)
 export async function tellScore(req, res) {
   const { scoring, error } = readScoring(req.body, req.match.scoring);
   if (error) return res.status(400).json({ error });
