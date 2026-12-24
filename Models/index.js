@@ -88,4 +88,9 @@ async function ensureApplicationSchema() {
     allowNull: false,
     defaultValue: {},
   });
+  await addColumn('matches', matchColumns, 'scoring', {
+    type: DataTypes.JSONB,
+    allowNull: false,
+    defaultValue: {},
+  });
 }

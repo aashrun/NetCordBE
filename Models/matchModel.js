@@ -25,9 +25,12 @@ export default function matchModel(sequelize, DataTypes) {
     stats: { type: DataTypes.JSONB, allowNull: true },
     aiInsights: { type: DataTypes.JSONB, allowNull: true },
     aiInsightsStatus: { type: DataTypes.STRING, allowNull: false, defaultValue: 'not_requested' },
-    // Operator overrides of auto-attributed rally winners: { [rallyId]: 'near'|'far' }
+    // What the person said about the score, always [you, opponent] (Helpers/told.js):
+    // { zero, start, game, result, scores: { [rallyId]: [you, opponent] } }
+    scoring: { type: DataTypes.JSONB, allowNull: false, defaultValue: {} },
+    // ... and about who won a rally: { [rallyId]: 'near' | 'far' | 'none' } (none: it was no point)
     pointCorrections: { type: DataTypes.JSONB, allowNull: false, defaultValue: {} },
-    // Operator stroke relabels: { "rallyId:shotIdx": strokeName } — training data
+    // Strokes with another name than the reader gave them: { "rallyId:shotIdx": strokeName } - training data
     strokeCorrections: { type: DataTypes.JSONB, allowNull: false, defaultValue: {} },
   });
 

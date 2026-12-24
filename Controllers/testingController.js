@@ -15,7 +15,7 @@ const LAB_STAGES = {
     slug: 'video-intake',
     title: 'Video intake and reference frame',
     inputs: ['video', 'meta.json', 'frame.jpg', 'thumb.jpg'],
-    productionTargets: ['NetCordBE/Helpers/uploads.js', 'NetCordML/run.py:read_video_meta', 'NetCordML/run.py:grab_frame'],
+    productionTargets: ['NetCordBE/Helpers/uploads.js', 'NetCordML/pipeline/video.py', 'NetCordML/pipeline/find_court.py'],
   },
   2: {
     slug: 'court-lines',
@@ -33,7 +33,7 @@ const LAB_STAGES = {
     slug: 'shuttle-tracking',
     title: 'Shuttle detection and tracking',
     inputs: ['video', 'meta.json', 'shuttle.json'],
-    productionTargets: ['NetCordML/services/shuttle_tracknet.py', 'NetCordML/services/shuttle_track.py'],
+    productionTargets: ['NetCordML/services/shuttle_aligned.py', 'NetCordML/services/shuttle_path.py'],
   },
   5: {
     slug: 'player-identity',
@@ -45,19 +45,19 @@ const LAB_STAGES = {
     slug: 'rally-boundaries',
     title: 'Rally start and end detection',
     inputs: ['video', 'positions.json', 'meta.json', 'shots.json'],
-    productionTargets: ['NetCordML/services/rally_engine.py:segment_rallies'],
+    productionTargets: ['NetCordML/services/serves.py', 'NetCordML/services/first_look.py'],
   },
   7: {
     slug: 'stroke-detection',
     title: 'Hit, stroke, and point detection',
     inputs: ['video', 'shuttle.json', 'tracking.json', 'positions.json', 'court.json', 'meta.json', 'shots.json', 'points.json'],
-    productionTargets: ['NetCordML/services/rally_engine.py:detect_hits', 'NetCordML/services/rally_engine.py:build_shots', 'NetCordML/services/rally_engine.py:attribute_points'],
+    productionTargets: ['NetCordML/rally/chain.py', 'NetCordML/rally/strokes.py', 'NetCordML/match/score.py'],
   },
   8: {
     slug: 'strategy-summaries',
     title: 'Strategy and rally summaries',
     inputs: ['shots.json', 'points.json', 'stats.json', 'stroke_corrections.json'],
-    productionTargets: ['NetCordBE/Helpers/matchInsights.js'],
+    productionTargets: ['NetCordML/match/book.py', 'NetCordBE/Helpers/report/playerReport.js'],
   },
   9: {
     slug: 'metrics-reveal',

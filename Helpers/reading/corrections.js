@@ -8,16 +8,21 @@ const sameRally = (a, b) => overlap(a, b) >= 0.5 * Math.min(a.endSec - a.startSe
 export function carryOver(match, before, after) {
   const old = before?.rallies || [];
   const now = after?.rallies || [];
-  if (!old.length) return { pointCorrections: match.pointCorrections, strokeCorrections: match.strokeCorrections };
+  const scoring = match.scoring || {};
+  if (!old.length) return { pointCorrections: match.pointCorrections, strokeCorrections: match.strokeCorrections, scoring };
 
-  const winners = match.pointCorrections || {};
-  const pointCorrections = {};
-  for (const rally of now) {
-    // two old rallies that are one now: the end decides who won
-    const from = old.filter((r) => winners[String(r.id)] !== undefined && sameRally(r, rally))
-      .sort((a, b) => Math.abs(a.endSec - rally.endSec) - Math.abs(b.endSec - rally.endSec))[0];
-    if (from) pointCorrections[String(rally.id)] = winners[String(from.id)];
-  }
+  // Of two old rallies that are one now, the end decides who won and the start what the score was.
+  const moved = (said, edge) => {
+    const out = {};
+    for (const rally of now) {
+      const from = old.filter((r) => said[String(r.id)] !== undefined && sameRally(r, rally))
+        .sort((a, b) => Math.abs(a[edge] - rally[edge]) - Math.abs(b[edge] - rally[edge]))[0];
+      if (from) out[String(rally.id)] = said[String(from.id)];
+    }
+    return out;
+  };
+  const pointCorrections = moved(match.pointCorrections || {}, 'endSec');
+  const scores = moved(scoring.scores || {}, 'startSec');
 
   const strokeCorrections = {};
   const shots = now.flatMap((r) => r.shots.map((s, i) => ({ key: `${r.id}:${s.idx ?? i}`, sec: s.timeSec, player: s.player })));
@@ -29,5 +34,5 @@ export function carryOver(match, before, after) {
       .sort((a, b) => Math.abs(a.sec - shot.timeSec) - Math.abs(b.sec - shot.timeSec))[0];
     if (near) strokeCorrections[near.key] = stroke;
   }
-  return { pointCorrections, strokeCorrections };
+  return { pointCorrections, strokeCorrections, scoring: scoring.scores ? { ...scoring, scores } : scoring };
 }

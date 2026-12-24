@@ -1,4 +1,5 @@
-import { readArtifact } from '../Utils/paths.js';
+import { readArtifact } from '../../Utils/paths.js';
+import { NO_POINT } from '../reading/told.js';
 import { buildPlayerReport } from './playerReport.js';
 
 const OPENROUTER_URL = 'https://openrouter.ai/api/v1/chat/completions';
@@ -13,7 +14,8 @@ function buildRallyContext(match, shots, points) {
   const winnerOf = {};
   const summary = { near: 0, far: 0, unknown: 0 };
   for (const p of points?.points || []) {
-    const winner = corrections[String(p.rallyId)] ?? p.winner;
+    const said = corrections[String(p.rallyId)];
+    const winner = said === NO_POINT ? null : said ?? p.winner;
     winnerOf[p.rallyId] = winner;
     summary[winner || 'unknown'] += 1;
   }
@@ -197,7 +199,7 @@ export async function buildMatchInsightReport(matchLike) {
   const match = typeof matchLike.toJSON === 'function' ? matchLike.toJSON() : matchLike;
   const shots = readArtifact(match.id, 'shots.json');
   const points = readArtifact(match.id, 'points.json');
-  const plain = buildPlayerReport(match, shots, points);
+  const plain = buildPlayerReport(match, { shots, points, book: readArtifact(match.id, 'match.json') });
   const profiles = (match.stats?.players || []).map((player) => profilePlayer(match, player));
   const focus = profiles.find((player) => player.side === match.playerSide) || profiles[0] || null;
   const rallyContext = buildRallyContext(match, shots, points);

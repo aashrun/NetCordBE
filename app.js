@@ -8,7 +8,7 @@ import playerRoutes from './Routes/playerRoutes.js';
 import matchRoutes from './Routes/matchRoutes.js';
 import trainingRoutes from './Routes/trainingRoutes.js';
 import testingRoutes from './Routes/testingRoutes.js';
-import { recoverOnBoot } from './Helpers/jobs.js';
+import { recoverOnBoot } from './Helpers/reading/jobs.js';
 import { requireAuth } from './Auth/index.js';
 
 const app = express();
