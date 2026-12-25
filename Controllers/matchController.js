@@ -6,7 +6,7 @@ import { Match, Player } from '../Models/index.js';
 import { getCurrentAccount } from '../Helpers/accountScope.js';
 import { enqueue } from '../Helpers/reading/jobs.js';
 import { artifactUrls } from '../Helpers/reading/matchFiles.js';
-import { buildMatchInsightReport } from '../Helpers/report/matchInsights.js';
+import { addCoachNote, buildMatchInsightReport, noteComes } from '../Helpers/report/matchInsights.js';
 import { reportOf } from '../Helpers/report/playerReport.js';
 import { canKeepScore } from '../Helpers/reading/scorekeeping.js';
 import { readScoring } from '../Helpers/reading/told.js';
@@ -64,13 +64,14 @@ export async function listMatches(req, res) {
 export async function getMatch(req, res) {
   const { match } = req;
   if (match.status === 'done' && match.stats && !match.aiInsights) {
-    const aiInsights = await buildMatchInsightReport(match);
-    await match.update({ aiInsights, aiInsightsStatus: aiInsights.source });
+    await match.update({ aiInsights: buildMatchInsightReport(match), aiInsightsStatus: 'local' });
+    addCoachNote(match);
   }
 
   const result = match.toJSON();
   delete result.videoPath;
   result.report = match.status === 'done' ? reportOf(match) : null;
+  result.noteComes = noteComes(match); // the coach's note is being written: ask again
   result.canKeepScore = match.status === 'done' && canKeepScore(match); // false: read by an older NetCord
   result.artifacts = artifactUrls(match);
   return res.json(result);

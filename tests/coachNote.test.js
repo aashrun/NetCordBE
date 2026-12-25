@@ -1,0 +1,78 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { addCoachNote, buildMatchInsightReport, noteComes } from '../Helpers/report/matchInsights.js';
+
+const NOTE = { coachSummary: 'You covered the court well.', priorities: [], gamePlan: [] };
+
+// a match nobody has files of, kept the way the database keeps one
+function match(playerSide = 'near') {
+  const kept = { playerSide, aiInsights: { summary: 'You won 10 of 23 rallies.', coach: null, source: 'local' } };
+  return {
+    id: 'no-such-match', stats: { players: [] }, pointCorrections: {}, ...structuredClone(kept), kept,
+    async reload() { Object.assign(this, structuredClone(kept)); },
+    async update(change) { Object.assign(kept, structuredClone(change)); Object.assign(this, change); },
+  };
+}
+
+// a coach who answers what `meanwhile` leaves them time for; no test asks the real one
+function coach(t, meanwhile = async () => {}) {
+  const { OPENROUTER_API_KEY: key } = process.env;
+  const asked = t.mock.method(globalThis, 'fetch', async (url, { signal }) => {
+    assert.ok(signal, 'nobody waits for the coach without an end');
+    await meanwhile();
+    return new Response(JSON.stringify({ model: 'test', choices: [{ message: { content: JSON.stringify(NOTE) } }] }));
+  });
+  process.env.OPENROUTER_API_KEY = 'test';
+  t.after(() => { if (key === undefined) delete process.env.OPENROUTER_API_KEY; else process.env.OPENROUTER_API_KEY = key; });
+  return asked.mock;
+}
+
+test('the report does not wait for the coach', (t) => {
+  const asked = coach(t);
+  const report = buildMatchInsightReport(match());
+  assert.equal(asked.callCount(), 0);
+  assert.equal(report.coach, null);
+  assert.equal(report.source, 'local');
+});
+
+test('the note comes to the report that is there by then, and until then it is said to come', async (t) => {
+  const m = match();
+  coach(t, async () => { m.kept.aiInsights.summary = 'You won 11 of 23 rallies.'; });
+  const writing = addCoachNote(m);
+  assert.equal(noteComes(m), true);
+  await writing;
+  assert.equal(noteComes(m), false);
+  assert.equal(m.kept.aiInsights.coach.coachSummary, NOTE.coachSummary);
+  assert.equal(m.kept.aiInsights.source, 'openrouter');
+  assert.equal(m.kept.aiInsights.summary, 'You won 11 of 23 rallies.');
+});
+
+test('a note about one player never lands with the other', async (t) => {
+  const m = match('near');
+  coach(t, async () => { m.kept.playerSide = 'far'; });
+  await addCoachNote(m);
+  assert.equal(m.kept.aiInsights.coach, null);
+});
+
+test('of two notes the first one done does not say that nothing comes any more', async (t) => {
+  const m = match();
+  const waits = [];
+  coach(t, () => new Promise((done) => { waits.push(done); }));
+  const [first, second] = [addCoachNote(m), addCoachNote(m)];
+  waits[0]();
+  await first;
+  assert.equal(noteComes(m), true);
+  waits[1]();
+  await second;
+  assert.equal(noteComes(m), false);
+});
+
+test('without a coach the report stays as it is', async (t) => {
+  const m = match();
+  t.mock.method(console, 'error', () => {});
+  coach(t, async () => { throw new Error('no internet'); });
+  await addCoachNote(m);
+  assert.equal(noteComes(m), false);
+  assert.equal(m.kept.aiInsights.coach, null);
+  assert.equal(m.kept.aiInsights.source, 'local');
+});

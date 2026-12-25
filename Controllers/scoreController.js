@@ -1,7 +1,7 @@
 // What the person knows better than the video: the score, who won a rally, which of the two they are. And the match as it
 // looks with that.
 import { artifactUrls } from '../Helpers/reading/matchFiles.js';
-import { buildMatchInsightReport } from '../Helpers/report/matchInsights.js';
+import { addCoachNote, buildMatchInsightReport, noteComes } from '../Helpers/report/matchInsights.js';
 import { reportOf } from '../Helpers/report/playerReport.js';
 import { canKeepScore, keepScore } from '../Helpers/reading/scorekeeping.js';
 import { NO_POINT, readScoring } from '../Helpers/reading/told.js';
@@ -18,10 +18,13 @@ async function workOutAgain(match, res, change) {
   }
   const report = reportOf(match);
   const aboutTheOther = change.playerSide && change.playerSide !== before.playerSide;
-  if (aboutTheOther) await match.update({ aiInsights: await buildMatchInsightReport(match) });
+  if (aboutTheOther) await match.update({ aiInsights: buildMatchInsightReport(match) });
   else if (match.aiInsights) await match.update({ aiInsights: { ...match.aiInsights, summary: report.headline } });
+  if (aboutTheOther) addCoachNote(match);
   const { scoring, pointCorrections, playerSide, stats, aiInsights } = match;
-  return res.json({ ok: true, scoring, pointCorrections, playerSide, stats, aiInsights, report, artifacts: artifactUrls(match) });
+  return res.json({
+    ok: true, scoring, pointCorrections, playerSide, stats, aiInsights, report, noteComes: noteComes(match), artifacts: artifactUrls(match),
+  });
 }
 
 // { zero, start, game, to, result, scores }: only what is in the request changes (Helpers/reading/told.js)

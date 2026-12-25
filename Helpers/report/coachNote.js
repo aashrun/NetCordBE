@@ -1,6 +1,7 @@
 // The coach's note: a language model puts what was measured into a few friendly sentences. It gets facts only, and without a
 // key for it (OPENROUTER_API_KEY) the report goes without the note.
 const OPENROUTER_URL = 'https://openrouter.ai/api/v1/chat/completions';
+const LONGEST_MS = 60_000; // after that the report goes without it
 
 function buildPrompt(report, rallyContext, brainContext) {
   return [
@@ -36,6 +37,7 @@ export async function fetchCoachNote(report, rallyContext, brainContext) {
   const model = process.env.OPENROUTER_MODEL || 'openai/gpt-4o-mini';
   const response = await fetch(OPENROUTER_URL, {
     method: 'POST',
+    signal: AbortSignal.timeout(LONGEST_MS),
     headers: {
       Authorization: `Bearer ${process.env.OPENROUTER_API_KEY}`,
       'Content-Type': 'application/json',
