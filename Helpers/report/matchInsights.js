@@ -2,7 +2,7 @@
 // note, which takes some seconds: addCoachNote() brings it to the report later.
 import { readArtifact } from '../../Utils/paths.js';
 import { buildBrainContext, buildRallyContext } from './coachFacts.js';
-import { fetchCoachNote } from './coachNote.js';
+import { coachIsThere, fetchCoachNote } from './coachNote.js';
 import { buildPlayerReport } from './playerReport.js';
 import { profilePlayer } from './profile.js';
 
@@ -49,6 +49,7 @@ export function buildMatchInsightReport(matchLike) {
 }
 
 const writing = new Map(); // match id -> the note that is being written for it
+const asked = new Set(); // matches the coach was asked about since the backend started
 export const noteComes = (match) => writing.has(match.id);
 
 // Never throws: the report is complete without the note.
@@ -56,6 +57,7 @@ export async function addCoachNote(match) {
   const { id, playerSide } = match;
   const mine = Symbol(id);
   writing.set(id, mine);
+  asked.add(id);
   try {
     const { plain, rallies, brain } = factsOf(match);
     const coach = await fetchCoachNote(plain, rallies, brain);
@@ -69,4 +71,9 @@ export async function addCoachNote(match) {
   } finally {
     if (writing.get(id) === mine) writing.delete(id);
   }
+}
+
+// Somebody opens a match that never got its note (no internet at that time, or it was brought in from elsewhere): asked for once more.
+export function addMissingNote(match) {
+  if (coachIsThere() && !match.aiInsights?.coach && !asked.has(match.id)) addCoachNote(match);
 }

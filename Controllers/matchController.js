@@ -6,7 +6,7 @@ import { Match, Player } from '../Models/index.js';
 import { getCurrentAccount } from '../Helpers/accountScope.js';
 import { enqueue } from '../Helpers/reading/jobs.js';
 import { artifactUrls } from '../Helpers/reading/matchFiles.js';
-import { addCoachNote, buildMatchInsightReport, noteComes } from '../Helpers/report/matchInsights.js';
+import { addMissingNote, buildMatchInsightReport, noteComes } from '../Helpers/report/matchInsights.js';
 import { reportOf } from '../Helpers/report/playerReport.js';
 import { canKeepScore } from '../Helpers/reading/scorekeeping.js';
 import { readScoring } from '../Helpers/reading/told.js';
@@ -63,9 +63,9 @@ export async function listMatches(req, res) {
 
 export async function getMatch(req, res) {
   const { match } = req;
-  if (match.status === 'done' && match.stats && !match.aiInsights) {
-    await match.update({ aiInsights: buildMatchInsightReport(match), aiInsightsStatus: 'local' });
-    addCoachNote(match);
+  if (match.status === 'done' && match.stats) {
+    if (!match.aiInsights) await match.update({ aiInsights: buildMatchInsightReport(match), aiInsightsStatus: 'local' });
+    addMissingNote(match);
   }
 
   const result = match.toJSON();

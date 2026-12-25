@@ -1,14 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { addCoachNote, buildMatchInsightReport, noteComes } from '../Helpers/report/matchInsights.js';
+import { addCoachNote, addMissingNote, buildMatchInsightReport, noteComes } from '../Helpers/report/matchInsights.js';
 
 const NOTE = { coachSummary: 'You covered the court well.', priorities: [], gamePlan: [] };
 
 // a match nobody has files of, kept the way the database keeps one
-function match(playerSide = 'near') {
+function match(playerSide = 'near', id = 'no-such-match') {
   const kept = { playerSide, aiInsights: { summary: 'You won 10 of 23 rallies.', coach: null, source: 'local' } };
   return {
-    id: 'no-such-match', stats: { players: [] }, pointCorrections: {}, ...structuredClone(kept), kept,
+    id, stats: { players: [] }, pointCorrections: {}, ...structuredClone(kept), kept,
     async reload() { Object.assign(this, structuredClone(kept)); },
     async update(change) { Object.assign(kept, structuredClone(change)); Object.assign(this, change); },
   };
@@ -75,4 +75,24 @@ test('without a coach the report stays as it is', async (t) => {
   assert.equal(noteComes(m), false);
   assert.equal(m.kept.aiInsights.coach, null);
   assert.equal(m.kept.aiInsights.source, 'local');
+});
+
+test('a missing note is asked for when the match is opened, once', async (t) => {
+  const m = match('near', 'brought-in');
+  const asked = coach(t);
+  addMissingNote(m);
+  addMissingNote(m);
+  assert.equal(noteComes(m), true);
+  while (noteComes(m)) await new Promise((done) => { setImmediate(done); });
+  assert.equal(m.kept.aiInsights.coach.coachSummary, NOTE.coachSummary);
+  addMissingNote(m);
+  assert.equal(asked.callCount(), 1);
+});
+
+test('without a key for the coach nothing is said to come', (t) => {
+  const m = match('near', 'nobody-to-ask');
+  coach(t);
+  delete process.env.OPENROUTER_API_KEY;
+  addMissingNote(m);
+  assert.equal(noteComes(m), false);
 });

@@ -31,8 +31,10 @@ function buildPrompt(report, rallyContext, brainContext) {
   ];
 }
 
+export const coachIsThere = () => Boolean(process.env.OPENROUTER_API_KEY);
+
 export async function fetchCoachNote(report, rallyContext, brainContext) {
-  if (!process.env.OPENROUTER_API_KEY) return null;
+  if (!coachIsThere()) return null;
 
   const model = process.env.OPENROUTER_MODEL || 'openai/gpt-4o-mini';
   const response = await fetch(OPENROUTER_URL, {
