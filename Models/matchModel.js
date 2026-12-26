@@ -31,7 +31,7 @@ export default function matchModel(sequelize, DataTypes) {
     scoring: { type: DataTypes.JSONB, allowNull: false, defaultValue: {} },
     // ... and about who won a rally: { [rallyId]: 'near' | 'far' | 'none' } (none: it was no point)
     pointCorrections: { type: DataTypes.JSONB, allowNull: false, defaultValue: {} },
-    // Strokes with another name than the reader gave them: { "rallyId:shotIdx": strokeName } - training data
+    // ... and about what a stroke was: { "61.73:near": { name, hand } } (the second it was hit at, and by whom)
     strokeCorrections: { type: DataTypes.JSONB, allowNull: false, defaultValue: {} },
   });
 

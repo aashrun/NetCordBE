@@ -99,7 +99,6 @@ async function finishPerception(match) {
 
 async function finishAnalysis(match, before) {
   const corrections = carryOver(match, before, readFile(match, 'shots.json'));
-  if (Object.keys(match.strokeCorrections || {}).length) writeFile(match, 'stroke_corrections.json', corrections.strokeCorrections);
   await match.update({ ...corrections, court: readFile(match, 'court.json'), stats: readFile(match, 'stats.json') });
   if (saidSomethingAboutRallies(match) && canKeepScore(match)) await keepScore(match);
 

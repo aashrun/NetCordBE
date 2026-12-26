@@ -126,6 +126,8 @@ export function buildPlayerReport(matchLike, { shots = null, points = null, book
     notes,
     steps: nextSteps({ player: skills?.players?.[side], notes, book, side }),
     rallies,
+    // strokes worth a look, those somebody has looked at, and how many of them the reader had right
+    check: { open: book?.quality?.check || 0, checked: book?.quality?.checked || 0, right: book?.quality?.right || 0 },
     strokes: { trusted: (shots?.strokeNames || 'guess') === 'tested', you: topStrokes(side), them: topStrokes(side === 'near' ? 'far' : 'near') },
   };
 }

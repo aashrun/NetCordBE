@@ -8,7 +8,6 @@ import { initDb } from './Models/index.js';
 import setupRoutes from './Routes/setupRoutes.js';
 import playerRoutes from './Routes/playerRoutes.js';
 import matchRoutes from './Routes/matchRoutes.js';
-import trainingRoutes from './Routes/trainingRoutes.js';
 import testingRoutes from './Routes/testingRoutes.js';
 import shareRoutes from './Routes/shareRoutes.js';
 import { fileGuard } from './Helpers/fileKeys.js';
@@ -50,7 +49,6 @@ function mountApi(basePath) {
   app.use(basePath, setupRoutes);
   app.use(`${basePath}/players`, playerRoutes);
   app.use(`${basePath}/matches`, matchRoutes);
-  app.use(`${basePath}/training`, trainingRoutes);
   app.use(`${basePath}/testing`, testingRoutes);
 }
 

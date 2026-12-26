@@ -1,10 +1,12 @@
-// What the person said about the score of a match. In the database it is kept the way they said it,
-// always [you, opponent]; the video reader knows the two as near and far and gets it as told.json
-// (NetCordML/match/told.py).
+// What the person said about a match: the score, who won a rally, what a stroke was. In the database a score is kept
+// the way they said it, always [you, opponent]; the video reader knows the two as near and far and gets it as
+// told.json (NetCordML/match/told.py).
 //
 //   match.scoring            { zero, start: [you, opponent], game, to, result: [[you, opponent], ...], scores: { rallyId: [you, opponent] } }
 //                            to: how many points win a game, 21 or 15; null when nobody said it
 //   match.pointCorrections   { rallyId: 'near' | 'far' | 'none' }     who won it; 'none': it was no point (played again)
+//   match.strokeCorrections  { '61.73:near': { name, hand } }         what a stroke was: the second of the video at which who hit it.
+//                            hand: forehand, backhand or round (the head); null: nothing said about it
 
 export const NO_POINT = 'none';
 const MOST_AT = { 21: 30, 15: 21 }; // how many points win a game: how many a player can have in the end
@@ -59,6 +61,32 @@ export function readScoring(raw, before = {}) {
   return { scoring };
 }
 
+// The names of strokes the reader knows (NetCordML/rally/strokes.py, KIND).
+const STROKES = [
+  'short serve', 'drive serve', 'flick serve', 'high serve', 'smash', 'half smash', 'drop', 'clear', 'net shot', 'cross net', 'tap',
+  'lift', 'flat lift', 'push', 'attacking push', 'drive', 'block', 'cross block',
+];
+const HANDS = ['forehand', 'backhand', 'round'];
+const SAME = 0.25; // s: the same hit; read again, it can have moved by a picture or two
+const MOST_STROKES = 200; // in one request
+
+// [{ t, by, name, hand }], added to what was said before -> { strokeCorrections } or { error }. Neither name nor hand: taken back.
+export function readStrokes(said, before = {}) {
+  if (!Array.isArray(said) || !said.length || said.length > MOST_STROKES) return { error: 'Which stroke was it?' };
+  const strokeCorrections = { ...before };
+  for (const { t, by, name = null, hand = null } of said.map((s) => s || {})) {
+    if (!Number.isFinite(t) || t < 0 || !['near', 'far'].includes(by)) return { error: 'Which stroke was it?' };
+    if (name !== null && !STROKES.includes(name)) return { error: `A stroke is one of: ${STROKES.join(', ')}.` };
+    if (hand !== null && !HANDS.includes(hand)) return { error: `It is one of: ${HANDS.join(', ')}.` };
+    for (const key of Object.keys(strokeCorrections)) {
+      const [sec, who] = key.split(':');
+      if (who === by && Math.abs(sec - t) <= SAME) delete strokeCorrections[key];
+    }
+    if (name || hand) strokeCorrections[`${t.toFixed(2)}:${by}`] = { name, hand };
+  }
+  return { strokeCorrections };
+}
+
 // told.json. aboutRallies: also what was said about single rallies; they are known by a number
 // that can change when the video is read again (corrections.js moves them).
 export function toldFor(match, { aboutRallies = true } = {}) {
@@ -70,6 +98,8 @@ export function toldFor(match, { aboutRallies = true } = {}) {
   if (scoring.game) told.game = scoring.game;
   if (scoring.to) told.to = scoring.to;
   if (scoring.result?.length) told.result = scoring.result.map((r) => turn(r, side));
+  const strokes = Object.entries(match.strokeCorrections || {}).map(([key, s]) => ({ t: Number(key.split(':')[0]), by: key.split(':')[1], ...s }));
+  if (strokes.length) told.strokes = strokes.sort((a, b) => a.t - b.t);
   if (!aboutRallies) return told;
   const scores = Object.entries(scoring.scores || {}).map(([id, v]) => [id, turn(v, side)]);
   if (scores.length) told.scores = Object.fromEntries(scores);

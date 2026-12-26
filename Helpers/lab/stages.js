@@ -46,7 +46,7 @@ export const LAB_STAGES = {
   8: {
     slug: 'strategy-summaries',
     title: 'Strategy and rally summaries',
-    inputs: ['shots.json', 'points.json', 'stats.json', 'stroke_corrections.json'],
+    inputs: ['shots.json', 'points.json', 'stats.json', 'told.json'],
     productionTargets: ['NetCordML/match/book.py', 'NetCordBE/Helpers/report/playerReport.js'],
   },
   9: {
