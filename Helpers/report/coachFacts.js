@@ -1,9 +1,9 @@
-// What the coach's note may be about: the rallies, and the habits with how often they were seen.
+// What is kept about the rallies of a match, and about the habits with how often they were seen.
 import { readArtifact } from '../../Utils/paths.js';
 import { NO_POINT } from '../reading/told.js';
 
-// Rallies for the coach's note. Stroke names are only passed on where they were
-// tested (a high broadcast-like camera); a guess would become confident advice.
+// Stroke names are only passed on where they were tested (a high broadcast-like
+// camera); a guess would become confident advice.
 export function buildRallyContext(match, shots, points) {
   if (!shots?.rallies?.length) return null;
   const trusted = shots.strokeNames === 'tested';
@@ -40,7 +40,7 @@ export function buildRallyContext(match, shots, points) {
   };
 }
 
-// Compact, evidence-carrying view of brain.json for the report + LLM prompt.
+// Compact, evidence-carrying view of brain.json.
 export function buildBrainContext(match, shots) {
   const brain = shots?.strokeNames === 'tested' ? readArtifact(match.id, 'brain.json') : null;
   if (!brain?.players) return null;

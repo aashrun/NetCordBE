@@ -3,7 +3,7 @@ import { Match, Op } from '../../Models/index.js';
 import { findVideo } from '../../Utils/paths.js';
 import { carryOver } from './corrections.js';
 import { hasFile, readFile, removeFiles, writeFile } from './matchFiles.js';
-import { addCoachNote, buildMatchInsightReport } from '../report/matchInsights.js';
+import { buildMatchInsightReport } from '../report/matchInsights.js';
 import { readerIsSetUp, runPipeline } from './pipeline.js';
 import { canKeepScore, keepScore } from './scorekeeping.js';
 import { saidSomethingAboutRallies, toldFor } from './told.js';
@@ -111,5 +111,4 @@ async function finishAnalysis(match, before) {
   if (saidSomethingAboutRallies(match) && canKeepScore(match)) await keepScore(match);
 
   await match.update({ status: 'done', progressPct: 100, progressStage: 'done', aiInsights: buildMatchInsightReport(match), aiInsightsStatus: 'local' });
-  addCoachNote(match);
 }

@@ -1,7 +1,7 @@
 // What the person knows better than the video: the score, who won a rally, what a stroke was, which of the two they are.
 // And the match as it looks with that.
 import { artifactUrls } from '../Helpers/reading/matchFiles.js';
-import { addCoachNote, buildMatchInsightReport, noteComes } from '../Helpers/report/matchInsights.js';
+import { buildMatchInsightReport } from '../Helpers/report/matchInsights.js';
 import { reportOf } from '../Helpers/report/playerReport.js';
 import { canKeepScore, keepScore, writeDown } from '../Helpers/reading/scorekeeping.js';
 import { NO_POINT, readScoring, readStrokes } from '../Helpers/reading/told.js';
@@ -22,10 +22,9 @@ async function workOutAgain(match, res, said) {
   const aboutTheOther = change.playerSide && change.playerSide !== before.playerSide;
   if (aboutTheOther) await match.update({ aiInsights: buildMatchInsightReport(match) });
   else if (match.aiInsights) await match.update({ aiInsights: { ...match.aiInsights, summary: report.headline } });
-  if (aboutTheOther) addCoachNote(match);
   const { scoring, pointCorrections, strokeCorrections, playerSide, stats, aiInsights } = match;
   return res.json({
-    ok: true, scoring, pointCorrections, strokeCorrections, playerSide, stats, aiInsights, report, noteComes: noteComes(match), artifacts: artifactUrls(match),
+    ok: true, scoring, pointCorrections, strokeCorrections, playerSide, stats, aiInsights, report, artifacts: artifactUrls(match),
   });
 }
 

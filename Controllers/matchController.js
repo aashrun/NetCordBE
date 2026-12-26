@@ -6,7 +6,7 @@ import { Match, Player } from '../Models/index.js';
 import { getCurrentAccount } from '../Helpers/accountScope.js';
 import { enqueue } from '../Helpers/reading/jobs.js';
 import { readScoring } from '../Helpers/reading/told.js';
-import { addMissingNote, buildMatchInsightReport } from '../Helpers/report/matchInsights.js';
+import { buildMatchInsightReport } from '../Helpers/report/matchInsights.js';
 import { listedMatch, shownMatch } from '../Helpers/shownMatch.js';
 
 // The day a match was played, as "2026-12-24". Not in the future, and not before there were videos.
@@ -72,11 +72,9 @@ export async function listMatches(req, res) {
 
 export async function getMatch(req, res) {
   const { match } = req;
-  if (match.status === 'done' && match.stats) {
-    if (!match.aiInsights) await match.update({ aiInsights: buildMatchInsightReport(match), aiInsightsStatus: 'local' });
-    addMissingNote(match);
+  if (match.status === 'done' && match.stats && !match.aiInsights) {
+    await match.update({ aiInsights: buildMatchInsightReport(match), aiInsightsStatus: 'local' });
   }
-
   return res.json(shownMatch(match));
 }
 
