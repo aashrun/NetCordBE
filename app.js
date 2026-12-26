@@ -66,7 +66,10 @@ app.use((req, res) => {
   res.status(404).json({ error: { message: 'Resource not found', status: 404 } });
 });
 
+const NOT_AN_ID = '22P02'; // what Postgres says when an address holds something that cannot be an id
+
 app.use((err, req, res, next) => {
+  if (err.original?.code === NOT_AN_ID) return res.status(404).json({ error: 'Not found' });
   const code = err.status || err.statusCode || 500;
   let message = err.message || 'Internal error';
 
