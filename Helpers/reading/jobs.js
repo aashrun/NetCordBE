@@ -24,9 +24,11 @@ export function enqueue(matchId, stage) {
   pump();
 }
 
+export const AT_WORK = ['queued', 'processing', 'analyzing']; // a match in one of these states is being read, or waits for its turn
+
 export async function recoverOnBoot() {
   const stuck = await Match.findAll({
-    where: { status: { [Op.in]: ['queued', 'processing', 'analyzing'] } },
+    where: { status: { [Op.in]: AT_WORK } },
   });
 
   for (const match of stuck) {

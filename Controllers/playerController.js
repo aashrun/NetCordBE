@@ -1,6 +1,7 @@
 // The players of an account: who they are, how they are getting on, and what they train.
 import { Match, Player } from '../Models/index.js';
 import { getCurrentAccount } from '../Helpers/accountScope.js';
+import { AT_WORK } from '../Helpers/reading/jobs.js';
 import { listedMatch } from '../Helpers/shownMatch.js';
 import { chosen, renewed } from '../Helpers/training/plan.js';
 import { OWN_MATCHES, aboutPlayer, changePlan, planFor, profileFor, tickedPlan } from '../Helpers/training/players.js';
@@ -31,12 +32,14 @@ export async function getBoard(req, res) {
   const matches = await Match.findAll({ where: { playerId: players.map((p) => p.id), ...OWN_MATCHES } });
   const board = [];
   for (const player of players) {
-    const profile = await profileFor(player, matches.filter((m) => m.playerId === player.id));
+    const theirs = matches.filter((m) => m.playerId === player.id);
+    const profile = await profileFor(player, theirs);
     const plan = await planFor(player, profile);
     const last = profile.matches.at(-1);
     board.push({
       ...aboutPlayer(player),
       matches: profile.totals.matches,
+      reading: theirs.filter((m) => AT_WORK.includes(m.status)).length,
       older: profile.older, // read by a version that measured distances wrongly
       won: profile.totals.won,
       lost: profile.totals.lost,
