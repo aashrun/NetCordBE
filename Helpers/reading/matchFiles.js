@@ -18,6 +18,7 @@ const SHOWN = {
   points: 'points.json',
   cornersAuto: 'corners_auto.json',
   brain: 'brain.json',
+  skills: 'skills.json',
 };
 
 export const fileOf = (match, name) => path.join(ARTIFACTS_DIR, match.id, name);
@@ -40,5 +41,7 @@ export function artifactUrls(match) {
     const at = fs.statSync(fileOf(match, name), { throwIfNoEntry: false });
     return at ? `/artifacts/${match.id}/${name}?v=${Math.round(at.mtimeMs)}` : null;
   };
-  return Object.fromEntries(Object.entries(SHOWN).map(([key, name]) => [key, url(name)]));
+  const urls = Object.fromEntries(Object.entries(SHOWN).map(([key, name]) => [key, url(name)]));
+  // both bodies in 3D: one file per rally, the app puts in the number of the rally
+  return { ...urls, bodies: urls.skills && hasFile(match, 'bodies') ? `/artifacts/${match.id}/bodies/{rally}.json?${urls.skills.split('?')[1]}` : null };
 }

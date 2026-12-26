@@ -9,6 +9,7 @@ import { rallyNotes } from './rallyNotes.js';
 import { rallyRows } from './rallyRows.js';
 import { gamesOf, isSure } from './scoreLine.js';
 import { voice } from './voice.js';
+import { nextSteps } from '../training/nextSteps.js';
 
 const KMH = 3.6;
 
@@ -55,9 +56,11 @@ function averageShots(rallies) {
 
 // The report of a match, from the files the video reader left for it.
 export const reportOf = (match) =>
-  buildPlayerReport(match, { shots: readFile(match, 'shots.json'), points: readFile(match, 'points.json'), book: readFile(match, 'match.json') });
+  buildPlayerReport(match, {
+    shots: readFile(match, 'shots.json'), points: readFile(match, 'points.json'), book: readFile(match, 'match.json'), skills: readFile(match, 'skills.json'),
+  });
 
-export function buildPlayerReport(matchLike, { shots = null, points = null, book = null } = {}) {
+export function buildPlayerReport(matchLike, { shots = null, points = null, book = null, skills = null } = {}) {
   const match = typeof matchLike.toJSON === 'function' ? matchLike.toJSON() : matchLike;
   const players = match.stats?.players || [];
   const side = match.playerSide || 'near';
@@ -89,8 +92,14 @@ export function buildPlayerReport(matchLike, { shots = null, points = null, book
   const topStrokes = (s) => Object.entries(mix?.[s] || {}).filter(([k]) => k !== 'unclear').sort((a, b) => b[1] - a[1]).slice(0, 4)
     .map(([name, count]) => ({ name, count }));
 
+  const notes = [
+    ...mistakeNotes(book, side, v),
+    ...movementNotes({ more, zones: enough ? zones : null, rallies, v }),
+    ...rallyNotes({ rallies, v }),
+  ];
+
   return {
-    version: 2,
+    version: 3,
     // matches made before the camera report and the rally numbers existed
     outdated: Boolean(you) && (!match.court?.report || (rallies.length > 0 && !you.in_rallies)),
     self: v.self,
@@ -114,11 +123,8 @@ export function buildPlayerReport(matchLike, { shots = null, points = null, book
     theirZones: shares(them?.in_rallies?.zones || them?.zones),
     score: { won, lost, open, known: scoreKnown, serving: on('you'), receiving: on('them'), games, sure: isSure(games) },
     expected,
-    notes: [
-      ...mistakeNotes(book, side, v),
-      ...movementNotes({ more, zones: enough ? zones : null, rallies, v }),
-      ...rallyNotes({ rallies, v }),
-    ],
+    notes,
+    steps: nextSteps({ player: skills?.players?.[side], notes, book, side }),
     rallies,
     strokes: { trusted: (shots?.strokeNames || 'guess') === 'tested', you: topStrokes(side), them: topStrokes(side === 'near' ? 'far' : 'near') },
   };
