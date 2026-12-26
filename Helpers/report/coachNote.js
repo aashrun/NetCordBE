@@ -1,21 +1,30 @@
-// The coach's note: a language model puts what the report found into two or three friendly sentences. It gets the numbers of
-// the report, what went well and the three things to work on, and is asked to add nothing. No name and no video leaves this
-// computer for it. Without a key (OPENROUTER_API_KEY) the report goes without the note.
+// The coach's note: a language model puts what the report found into two or three friendly sentences. It gets what kind of
+// match it was, what went well and the three things to work on, all of it already in words, and is asked to add nothing. No
+// name and no video leaves this computer for it. Without a key (OPENROUTER_API_KEY) the report goes without the note.
 const OPENROUTER_URL = 'https://openrouter.ai/api/v1/chat/completions';
 const LONGEST_MS = 60_000; // after that the report goes without it
+const SHORT = 6; // strokes in a rally, on average; the best of the world play 10 (44 matches)
+const LONG = 11;
+
+// Said here and not by the model: out of the bare number of seconds the shuttle was in play it made the length of the match.
+export function kindOfMatch({ rallies, averageShots, mostShots }) {
+  if (!rallies || !averageShots || !mostShots) return null;
+  const kind = averageShots < SHORT ? 'Most rallies were short' : averageShots > LONG ? 'Most rallies were long' : 'The rallies were neither short nor long';
+  return `${kind}: about ${Math.round(averageShots)} strokes on average, and ${mostShots} in the longest one.`;
+}
 
 function buildPrompt(report, wentWell) {
   return [
     {
       role: 'system',
       content:
-        'You are a badminton coach who sums up a match for somebody who is not used to statistics. Two or three short sentences, 45 words at most: what kind of match it was, what went well, and the first thing to work on. Use short everyday words: no technical terms, no units except metres and seconds, no mention of tracking, data or software. Use only what is supplied; never add advice, tactics, shots or numbers that are not in it. Do not mention the score, it may still be corrected. Return JSON only.',
+        'You are a badminton coach who sums up a match for somebody who is not used to statistics. Two or three short sentences, 45 words at most: how the rallies were, what went well, and the first thing to work on. Use short everyday words: no technical terms, no mention of tracking, data or software. Use only what is supplied; never add advice, tactics, shots or numbers that are not in it, and never say how fast, how long or how good the match was. Do not mention the score, it may still be corrected. Return JSON only.',
     },
     {
       role: 'user',
       content: JSON.stringify({
         task: report.self ? 'Write to the player ("you").' : 'Write about the player ("they"), for somebody who will play against them or coach them.',
-        numbers: report.facts,
+        rallies: kindOfMatch(report.facts),
         wentWell,
         toWorkOn: report.steps.map(({ title, say }) => ({ title, say })),
         outputShape: { coachSummary: 'the two or three sentences' },

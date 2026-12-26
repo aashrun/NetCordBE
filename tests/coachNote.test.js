@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { fetchCoachNote, kindOfMatch } from '../Helpers/report/coachNote.js';
 import { addCoachNote, addMissingNote, buildMatchInsightReport, noteComes } from '../Helpers/report/matchInsights.js';
 
 const NOTE = { coachSummary: 'You covered the court well.' };
@@ -26,6 +27,19 @@ function coach(t, meanwhile = async () => {}) {
   t.after(() => { if (key === undefined) delete process.env.OPENROUTER_API_KEY; else process.env.OPENROUTER_API_KEY = key; });
   return asked.mock;
 }
+
+test('the coach is told what the rallies were like in words, and gets no bare number to guess about', async (t) => {
+  assert.equal(kindOfMatch({ rallies: 74, averageShots: 5.4, mostShots: 30 }), 'Most rallies were short: about 5 strokes on average, and 30 in the longest one.');
+  assert.match(kindOfMatch({ rallies: 30, averageShots: 12.2, mostShots: 40 }), /^Most rallies were long/);
+  assert.match(kindOfMatch({ rallies: 17, averageShots: 7.1, mostShots: 23 }), /^The rallies were neither short nor long/);
+  assert.equal(kindOfMatch({ rallies: 0, averageShots: null, mostShots: null }), null);
+
+  const asked = coach(t);
+  await fetchCoachNote({ self: true, name: 'Asha', facts: { rallies: 17, averageShots: 7.1, mostShots: 23, playSec: 95 }, steps: [{ title: 'Racket up', say: 'Racket up early', key: 'ready' }] }, ['Calm before the hit']);
+  const [{ content: sent }] = JSON.parse(asked.calls[0].arguments[1].body).messages.filter((m) => m.role === 'user');
+  assert.match(sent, /neither short nor long/);
+  assert.doesNotMatch(sent, /playSec|95|Asha/);
+});
 
 test('the report does not wait for the coach', (t) => {
   const asked = coach(t);
