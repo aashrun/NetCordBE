@@ -77,6 +77,7 @@ test('a mistake that comes back again and again becomes a note with something to
   const points = [0, 1, 2].map((i) => point(i, [i, 0], 'near', wrong)).concat([point(3, [3, 0], 'near', { mistake: 'far', kind: 'long', name: 'clear' }), point(4, [4, 0], 'far', { mistake: 'near', kind: 'net', name: 'block' })]);
   const [note, ...others] = buildPlayerReport(match({ pointCorrections: {} }), { book: { games: [], points } }).notes;
   assert.equal(note.title, 'Block into the net');
+  assert.equal(note.goal, 'Fewer blocks into the net');
   assert.equal(note.text, '3 of your 4 mistakes were a block into the net. Mostly under pressure (3 of 3).');
   assert.match(note.work, /racket out in front/);
   assert.equal(others.filter((n) => n.key.startsWith('mistakes')).length, 0);

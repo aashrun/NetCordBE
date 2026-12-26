@@ -8,11 +8,13 @@ import { profilePlayer } from './profile.js';
 
 function factsOf(matchLike) {
   const match = typeof matchLike.toJSON === 'function' ? matchLike.toJSON() : matchLike;
-  const shots = readArtifact(match.id, 'shots.json');
-  const points = readArtifact(match.id, 'points.json');
+  const [shots, points, book, skills] = ['shots', 'points', 'match', 'skills'].map((name) => readArtifact(match.id, `${name}.json`));
+  const plain = buildPlayerReport(match, { shots, points, book, skills });
+  const strong = skills?.players?.[match.playerSide || 'near']?.strong || [];
   return {
     match,
-    plain: buildPlayerReport(match, { shots, points, book: readArtifact(match.id, 'match.json') }),
+    plain,
+    wentWell: [...strong.map((s) => s.say), ...plain.notes.filter((n) => n.tone === 'good').map((n) => n.text)],
     rallies: buildRallyContext(match, shots, points),
     brain: buildBrainContext(match, shots),
   };
@@ -57,8 +59,8 @@ export async function addCoachNote(match) {
   writing.set(id, mine);
   asked.add(id);
   try {
-    const { plain, rallies, brain } = factsOf(match);
-    const coach = await fetchCoachNote(plain, rallies, brain);
+    const { plain, wentWell } = factsOf(match);
+    const coach = await fetchCoachNote(plain, wentWell);
     await match.reload();
     // turned around in the meantime: this note is about the other player
     if (coach && match.playerSide === playerSide) {

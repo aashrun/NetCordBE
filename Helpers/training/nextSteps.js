@@ -51,7 +51,7 @@ export function candidates({ player, notes = [], book, side }) {
     if (n.tone !== 'watch') continue;
     const mistake = n.key.startsWith('mistakes_');
     const proof = mistake ? mistakeProof(book, side, n.key) : lostOn(book, side, n.key);
-    const [weight = 0, title = n.title] = mistake ? [lost ? (MISTAKE * proof.length) / lost : 0] : NOTE[n.key] || [];
+    const [weight = 0, title = n.goal || n.title] = mistake ? [lost ? (MISTAKE * proof.length) / lost : 0] : NOTE[n.key] || [];
     if (weight > 0) rows.push({ key: n.key, sort: 'game', skill: mistake ? 'mistakes' : 'game', title, say: n.text, weight: Math.round(weight * 10) / 10, proof });
   }
   return rows.sort((a, b) => b.weight - a.weight);

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { addCoachNote, addMissingNote, buildMatchInsightReport, noteComes } from '../Helpers/report/matchInsights.js';
 
-const NOTE = { coachSummary: 'You covered the court well.', priorities: [], gamePlan: [] };
+const NOTE = { coachSummary: 'You covered the court well.' };
 
 // a match nobody has files of, kept the way the database keeps one
 function match(playerSide = 'near', id = 'no-such-match') {

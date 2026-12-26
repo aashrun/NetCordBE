@@ -1,6 +1,7 @@
 // The mistakes that come back again and again, as notes for the report, each with something to practise.
 
 const INTO = { net: 'into the net', long: 'too long', wide: 'wide', short: 'too short' };
+const MANY = { smash: 'smashes', 'push or drive': 'flat shots' };
 
 // what to practise, by the family of the stroke (NetCordML/rally/strokes.py) and the kind of mistake
 const LONG_HIGH = 'count on the draught in the hall and aim half a metre inside the baseline.';
@@ -43,6 +44,7 @@ export function mistakeNotes(book, side, voice) {
         key: `mistakes_${stroke.replace(/\W+/g, '_')}_${kind}`,
         tone: 'watch',
         title: `${stroke[0].toUpperCase()}${stroke.slice(1)} ${INTO[kind]}`,
+        goal: `Fewer ${MANY[stroke] || `${stroke}s`} ${INTO[kind]}`, // as something to work on
         text: `${points.length} of ${voice.self ? 'your' : `${voice.You}'s`} ${mine.length} mistakes were a ${stroke} ${INTO[kind]}.${pressed}`,
         work: practise(stroke, kind),
       };
