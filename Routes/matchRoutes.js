@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { getMatchFrame, saveCalibration } from '../Controllers/courtController.js';
-import { createMatch, deleteMatch, getMatch, listMatches } from '../Controllers/matchController.js';
+import { createMatch, deleteMatch, editMatch, getMatch, listMatches } from '../Controllers/matchController.js';
 import { getPositions, reprocessMatch } from '../Controllers/readingController.js';
 import { correctRallyWinner, switchPlayer, tellScore } from '../Controllers/scoreController.js';
 import { correctShotStroke } from '../Controllers/strokeController.js';
@@ -14,6 +14,7 @@ router.get('/', guarded(listMatches));
 
 router.use('/:id', ownMatch); // from here on it is req.match, and it belongs to the person who asks
 router.get('/:id', guarded(getMatch));
+router.patch('/:id', guarded(editMatch));
 router.delete('/:id', guarded(deleteMatch));
 router.get('/:id/frame', guarded(getMatchFrame));
 router.post('/:id/calibration', guarded(saveCalibration));

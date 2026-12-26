@@ -11,6 +11,14 @@ import { reportOf } from '../Helpers/report/playerReport.js';
 import { canKeepScore } from '../Helpers/reading/scorekeeping.js';
 import { readScoring } from '../Helpers/reading/told.js';
 
+// The day a match was played, as "2026-12-24". Not in the future, and not before there were videos.
+function readDay(text) {
+  if (!text) return {};
+  const day = new Date(`${String(text).slice(0, 10)}T12:00:00`);
+  if (Number.isNaN(day.getTime()) || day > Date.now() + 864e5 || day.getFullYear() < 1990) return { error: 'This date does not look right.' };
+  return { playedAt: day };
+}
+
 export async function createMatch(req, res) {
   if (!req.file) return res.status(400).json({ error: 'Please choose a video first.' });
   const refuse = (error) => {
@@ -26,12 +34,15 @@ export async function createMatch(req, res) {
   if (error) return refuse(error);
 
   const pickedAt = parseFloat(req.body.pickedAt);
+  const { playedAt = null, error: badDay } = readDay(req.body.playedAt);
+  if (badDay) return refuse(badDay);
   const match = await Match.create({
     id: req.matchId,
     playerId: player.id,
     title: (req.body.title || '').trim() || path.parse(req.file.originalname).name,
     filename: req.file.originalname,
     videoPath: req.file.path,
+    playedAt,
     playerSide: req.body.playerSide === 'far' ? 'far' : 'near',
     pickedAt: pickedAt >= 0 ? pickedAt : null,
     analysisSubject: req.body.analysisSubject === 'other' ? 'other' : 'self',
@@ -55,7 +66,7 @@ export async function listMatches(req, res) {
   const matches = await Match.findAll({
     where: { playerId: playerId || mine },
     order: [['createdAt', 'DESC']],
-    attributes: ['id', 'title', 'status', 'progressPct', 'progressStage', 'error', 'createdAt', 'playerId', 'playerSide', 'analysisSubject', 'focusLabel', 'aiInsightsStatus'],
+    attributes: ['id', 'title', 'status', 'progressPct', 'progressStage', 'error', 'createdAt', 'playedAt', 'playerId', 'playerSide', 'analysisSubject', 'focusLabel', 'aiInsightsStatus'],
     include: { model: Player, attributes: ['id', 'name'] },
   });
   return res.json(matches);
@@ -75,6 +86,22 @@ export async function getMatch(req, res) {
   result.canKeepScore = match.status === 'done' && canKeepScore(match); // false: read by an older NetCord
   result.artifacts = artifactUrls(match);
   return res.json(result);
+}
+
+// { title, playedAt }: only what is in the request changes
+export async function editMatch(req, res) {
+  const change = {};
+  if (req.body?.title != null) {
+    change.title = String(req.body.title).trim().slice(0, 120);
+    if (!change.title) return res.status(400).json({ error: 'A match needs a name.' });
+  }
+  if (req.body?.playedAt !== undefined) {
+    const { playedAt = null, error } = readDay(req.body.playedAt);
+    if (error) return res.status(400).json({ error });
+    change.playedAt = playedAt;
+  }
+  await req.match.update(change);
+  return res.json({ ok: true, title: req.match.title, playedAt: req.match.playedAt });
 }
 
 export async function deleteMatch(req, res) {

@@ -4,6 +4,7 @@ export default function matchModel(sequelize, DataTypes) {
     title: { type: DataTypes.STRING, allowNull: false },
     filename: { type: DataTypes.STRING, allowNull: false },
     videoPath: { type: DataTypes.STRING, allowNull: false },
+    playedAt: { type: DataTypes.DATE, allowNull: true }, // null: nobody said, the day it was put in counts
     playerSide: { type: DataTypes.ENUM('near', 'far'), defaultValue: 'near' },
     // The second of the video at which the player stood on that side: later they change ends.
     pickedAt: { type: DataTypes.FLOAT, allowNull: true },

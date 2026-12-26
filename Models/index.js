@@ -50,7 +50,11 @@ async function ensureApplicationSchema() {
     onDelete: 'SET NULL',
   });
 
+  const playerColumns = await queryInterface.describeTable('players');
+  await addColumn('players', playerColumns, 'plan', { type: DataTypes.JSONB, allowNull: true });
+
   const matchColumns = await queryInterface.describeTable('matches');
+  await addColumn('matches', matchColumns, 'playedAt', { type: DataTypes.DATE, allowNull: true });
   await addColumn('matches', matchColumns, 'analysisSubject', {
     type: DataTypes.STRING,
     allowNull: false,

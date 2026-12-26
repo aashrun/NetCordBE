@@ -32,8 +32,6 @@ export function buildMatchInsightReport(matchLike) {
     focusLabel: focus?.label || match.focusLabel || null,
     summary: plain.headline,
     players: profiles,
-    // read by the training plan (drills.js)
-    weaknesses: plain.notes.filter((n) => n.tone === 'watch').map((n) => ({ metric: n.key, severity: 'medium', text: n.text, evidence: null })),
     rallies: rallies
       ? {
           count: rallies.rallyCount,
