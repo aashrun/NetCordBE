@@ -5,11 +5,9 @@ import { ARTIFACTS_DIR, findVideo } from '../Utils/paths.js';
 import { Match, Player } from '../Models/index.js';
 import { getCurrentAccount } from '../Helpers/accountScope.js';
 import { enqueue } from '../Helpers/reading/jobs.js';
-import { artifactUrls } from '../Helpers/reading/matchFiles.js';
-import { addMissingNote, buildMatchInsightReport, noteComes } from '../Helpers/report/matchInsights.js';
-import { reportOf } from '../Helpers/report/playerReport.js';
-import { canKeepScore } from '../Helpers/reading/scorekeeping.js';
 import { readScoring } from '../Helpers/reading/told.js';
+import { addMissingNote, buildMatchInsightReport } from '../Helpers/report/matchInsights.js';
+import { listedMatch, shownMatch } from '../Helpers/shownMatch.js';
 
 // The day a match was played, as "2026-12-24". Not in the future, and not before there were videos.
 function readDay(text) {
@@ -69,7 +67,7 @@ export async function listMatches(req, res) {
     attributes: ['id', 'title', 'status', 'progressPct', 'progressStage', 'error', 'createdAt', 'playedAt', 'playerId', 'playerSide', 'analysisSubject', 'focusLabel', 'aiInsightsStatus'],
     include: { model: Player, attributes: ['id', 'name'] },
   });
-  return res.json(matches);
+  return res.json(matches.map((m) => listedMatch(m)));
 }
 
 export async function getMatch(req, res) {
@@ -79,13 +77,7 @@ export async function getMatch(req, res) {
     addMissingNote(match);
   }
 
-  const result = match.toJSON();
-  delete result.videoPath;
-  result.report = match.status === 'done' ? reportOf(match) : null;
-  result.noteComes = noteComes(match); // the coach's note is being written: ask again
-  result.canKeepScore = match.status === 'done' && canKeepScore(match); // false: read by an older NetCord
-  result.artifacts = artifactUrls(match);
-  return res.json(result);
+  return res.json(shownMatch(match));
 }
 
 // { title, playedAt }: only what is in the request changes

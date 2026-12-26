@@ -28,6 +28,17 @@ export function change(rows) {
   return { by, way: Math.abs(by) > CLEAR * Math.hypot(last.off ?? 15, before.off) ? Math.sign(by) : 0 };
 }
 
+// How the points ended. lost: own mistakes by their kind, winners of the other one, and what nobody saw; won: the same for theirs.
+export function endingsOf(book, side) {
+  const out = { lost: { net: 0, out: 0, winner: 0, unseen: 0 }, won: { mistake: 0, winner: 0, unseen: 0 } };
+  for (const { point, winner, ending } of book?.points || []) {
+    if (!point || !winner) continue;
+    if (winner === side) out.won[ending.mistake ? 'mistake' : ending.kind === 'unseen' ? 'unseen' : 'winner'] += 1;
+    else out.lost[!ending.mistake ? (ending.kind === 'unseen' ? 'unseen' : 'winner') : ending.kind === 'net' ? 'net' : 'out'] += 1;
+  }
+  return out;
+}
+
 // What is taken from one match.
 export function matchRow(match, { report = reportOf(match), skills = readFile(match, 'skills.json'), book = readFile(match, 'match.json') } = {}) {
   const side = match.playerSide === 'far' ? 'far' : 'near';
@@ -53,7 +64,7 @@ export function matchRow(match, { report = reportOf(match), skills = readFile(ma
     measures,
     findings: candidates({ player: mine, notes: report.notes, book, side }),
     strong: mine?.strong || [],
-    mistakes: (book?.points || []).filter((p) => p.point && p.ending.mistake === side).length,
+    endings: endingsOf(book, side),
     seen: Boolean(mine),
   };
 }
@@ -85,6 +96,7 @@ function measuresOver(rows) {
 }
 
 const total = (rows, of) => rows.reduce((s, r) => s + (of(r) || 0), 0);
+const together = (list) => list.reduce((all, one) => { for (const [k, n] of Object.entries(one)) all[k] = (all[k] || 0) + n; return all; }, {});
 
 // rows: matchRow() of every match, oldest first
 export function profileOf(rows) {
@@ -119,7 +131,8 @@ export function profileOf(rows) {
       metres: Math.round(total(rows, (r) => r.ranM)),
       playSec: Math.round(total(rows, (r) => r.playSec)),
       strokes: total(rows, (r) => r.strokes),
-      mistakes: total(rows, (r) => r.mistakes),
+      lost_by: together(rows.map((r) => r.endings.lost)),
+      won_by: together(rows.map((r) => r.endings.won)),
     },
   };
 }

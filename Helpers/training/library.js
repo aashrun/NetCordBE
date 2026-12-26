@@ -17,7 +17,6 @@ export const LIBRARY = {
   over_ready: ex('Racket up first', 'Your partner lifts. Say “up” when your racket hand is next to your ear. It has to come before your feet stop.', '4 times 10 lifts'),
   // --- technique, at the net and while waiting
   front_high: ex('Take it at the tape', 'Your partner throws the shuttle just over the net. Racket out in front first, then the last step: hit it as near to the tape as you can.', '4 times 10 on each side'),
-  front_arm: ex('Racket first, then the foot', 'Walk to the front corners without a shuttle. The arm is stretched out before the foot of the last step lands.', '3 times 10 to each corner', 'alone'),
   front_trunk: ex('Chest up', 'Lunge to a front corner and stay there for two seconds: chest up, back straight, go low with the legs.', '3 times 10 to each corner', 'alone'),
   front_other_arm: ex('Wings', 'Lunge and stay for two seconds with the free arm stretched out behind you, as high as the shoulder. It pulls you back up.', '3 times 10 to each corner', 'alone'),
   wait_hand: ex('Racket up or lose the point', 'Play to 5. Whenever your racket hangs below the chest while the partner hits, the point is theirs.', '3 games to 5'),
@@ -25,7 +24,6 @@ export const LIBRARY = {
   // --- footwork
   foot_lunge: ex('One long step', 'Put a shuttle on the floor one long lunge away from the front corner. From there you may only take one step to the net, and one back.', '4 times 8 to each side', 'alone'),
   foot_racket_leg: ex('Same hand, same foot', 'Go slowly to both front corners: the last step is always with the foot of the racket hand. Get faster only after ten right ones in a row.', '3 times 10 to each corner', 'alone'),
-  foot_knee: ex('Heel first', 'Lunge slowly in front of a mirror or a camera: land on the heel, foot and knee point the same way, the knee stays above the foot.', '3 times 10 with each leg', 'alone'),
   foot_up: ex('In and out', 'Lunge, touch the shuttle, and be back at the service line before your partner has said “one, two”.', '5 times 6 to each corner'),
   foot_back: ex('Touch the middle', 'Footwork to the six corners. After every corner both feet have to touch the middle before your partner calls the next one.', '5 rounds of 40 seconds'),
   foot_still: ex('Freeze', 'Rally at half speed. Whenever your partner hits, you stand still, wherever you are. Then go.', '3 rounds of 2 minutes'),
@@ -35,8 +33,7 @@ export const LIBRARY = {
   fool_read: ex('Wait for the shuttle', 'Your partner plays a net shot or a lift from the same swing. You may only start when the shuttle has left the racket.', '4 times 12'),
   fool_other: ex('Hold it', 'At the net: racket there early, wait half a second, and only then decide: net shot or lift. Your partner tells you when they could see it before.', '4 times 12'),
   // --- grip and endurance
-  grip_backhand: ex('Thumb and fingers', 'Your partner feeds to your forehand and your backhand in turn. Hold the racket loose, turn it with the fingers, thumb flat for the backhand.', '4 times 20'),
-  grip_forehand: ex('Thumb and fingers', 'Your partner feeds to your forehand and your backhand in turn. Hold the racket loose, turn it with the fingers, thumb flat for the backhand.', '4 times 20'),
+  grip_side: ex('Turn it in the fingers', 'Your partner feeds to your forehand and your backhand in turn. Hold the racket loose and turn it with the fingers: thumb flat for the backhand, like shaking hands for the forehand.', '4 times 20'),
   tired: ex('Fast to the end', 'Fast footwork to all six corners, then rest just as long. Add one round every week.', '8 rounds of 30 seconds, 30 seconds rest', 'alone'),
   // --- what costs points
   short_rallies: ex('The first four shots', '20 serves and 20 returns, then play points that stop after the fourth shot.', '15 minutes'),
@@ -47,9 +44,6 @@ export const LIBRARY = {
   rear_court: ex('Get to the back corners', 'Your partner feeds to your two back corners in turn. Get behind the shuttle, and back to the middle after every shot.', '4 rounds of 2 minutes'),
   pushed_back: ex('Back, then straight to the middle', 'High shots to the back. After each one, step forward and touch the middle before the next.', '3 times 10'),
   side_bias: ex('Work on the open side', 'Shots only on the side you use less, then footwork to that side without a shuttle.', '3 times 10, then 2 minutes'),
-  point_deficit: ex('Close out the game', 'Play games that start at 17-17. Count how often you win them.', '4 games'),
-  avgSpeed: ex('Quick first step', 'Short sprints from the middle to a corner that your partner calls. Small hop just before you go.', '10 sprints'),
-  topSpeed: ex('Strong lunges', 'Lunges to the front corners as fast as you can, with a full rest in between.', '4 times 6', 'alone'),
   // --- mistakes: the stroke and where it went
   mistakes_block_net: ex('Smash defence', 'Your partner smashes at half speed. Racket out in front, loose grip, and push the shuttle up over the tape.', '4 times 12'),
   mistakes_net_shot_net: ex('Over the string', 'Tie a string a hand above the tape. Net shots go between the tape and the string.', '4 times 15 on each side'),
@@ -67,5 +61,3 @@ export const LIBRARY = {
   mistakes_serve_net: ex('Thirty low serves', 'Serve over a string a hand above the tape, before every training.', '30 serves', 'alone'),
   mistakes_serve_short: ex('Thirty low serves', 'Serve onto a towel right behind the service line, before every training.', '30 serves', 'alone'),
 };
-
-export const exerciseFor = (key) => LIBRARY[key] || null;

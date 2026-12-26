@@ -3,6 +3,7 @@ import { sequelize, Sequelize, Op } from './db.js';
 import accountModel from './accountModel.js';
 import playerModel from './playerModel.js';
 import matchModel from './matchModel.js';
+import shareModel from './shareModel.js';
 import userModel from './userModel.js';
 import { ensureDataDirectories } from '../Utils/paths.js';
 
@@ -13,9 +14,10 @@ const models = {
   ...accountModel(sequelize, DataTypes),
   ...playerModel(sequelize, DataTypes),
   ...matchModel(sequelize, DataTypes),
+  ...shareModel(sequelize, DataTypes),
 };
 
-const { User, Account, Player, Match } = models;
+const { User, Account, Player, Match, Share } = models;
 
 User.hasMany(Account, { as: 'accounts', foreignKey: 'ownerUserId' });
 Account.belongsTo(User, { as: 'owner', foreignKey: 'ownerUserId' });
@@ -26,13 +28,17 @@ Player.belongsTo(Account, { foreignKey: 'accountId' });
 Player.hasMany(Match, { foreignKey: 'playerId', onDelete: 'CASCADE' });
 Match.belongsTo(Player, { foreignKey: 'playerId' });
 
+Player.hasMany(Share, { foreignKey: { name: 'playerId', allowNull: false }, onDelete: 'CASCADE' });
+Share.belongsTo(Player, { foreignKey: 'playerId' });
+Match.hasMany(Share, { foreignKey: { name: 'matchId', allowNull: true }, onDelete: 'CASCADE' }); // none: the link is about all matches
+
 export async function initDb() {
   await sequelize.authenticate();
   await sequelize.sync({ alter: process.env.DB_ALTER === 'true' });
   await ensureApplicationSchema();
 }
 
-export { sequelize, Sequelize, Op, User, Account, Player, Match };
+export { sequelize, Sequelize, Op, User, Account, Player, Match, Share };
 export default { sequelize, Sequelize, Op, ...models };
 
 async function ensureApplicationSchema() {

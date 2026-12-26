@@ -1,13 +1,17 @@
 import 'dotenv/config';
+import fs from 'fs';
+import path from 'path';
 import express from 'express';
 import cors from 'cors';
-import { ARTIFACTS_DIR } from './Utils/paths.js';
+import { ARTIFACTS_DIR, ROOT } from './Utils/paths.js';
 import { initDb } from './Models/index.js';
 import setupRoutes from './Routes/setupRoutes.js';
 import playerRoutes from './Routes/playerRoutes.js';
 import matchRoutes from './Routes/matchRoutes.js';
 import trainingRoutes from './Routes/trainingRoutes.js';
 import testingRoutes from './Routes/testingRoutes.js';
+import shareRoutes from './Routes/shareRoutes.js';
+import { fileGuard } from './Helpers/fileKeys.js';
 import { recoverOnBoot } from './Helpers/reading/jobs.js';
 import { requireAuth } from './Auth/index.js';
 
@@ -37,10 +41,11 @@ app.use(
 );
 app.use(express.urlencoded({ extended: true }));
 app.use(express.json());
-app.use('/artifacts', express.static(ARTIFACTS_DIR));
+app.use('/artifacts', fileGuard, express.static(ARTIFACTS_DIR));
 
 function mountApi(basePath) {
   app.get(`${basePath}/health`, (req, res) => res.json({ ok: true, service: 'netcord-api' }));
+  app.use(`${basePath}/shared`, shareRoutes); // open to whoever has the link
   app.use(basePath, requireAuth);
   app.use(basePath, setupRoutes);
   app.use(`${basePath}/players`, playerRoutes);
@@ -51,6 +56,13 @@ function mountApi(basePath) {
 
 mountApi('/api');
 mountApi('/netcord/v1');
+
+// The built pages (npm run build in NetCordFE), so that one address is enough when NetCord is put online. On this computer Vite shows them.
+const PAGES = process.env.WEB_DIR || path.join(ROOT, 'NetCordFE', 'dist');
+if (fs.existsSync(path.join(PAGES, 'index.html'))) {
+  app.use(express.static(PAGES, { index: false }));
+  app.get(/^\/(?!api\/|netcord\/|artifacts\/)/, (req, res) => res.sendFile(path.join(PAGES, 'index.html')));
+}
 
 app.use((req, res) => {
   res.status(404).json({ error: { message: 'Resource not found', status: 404 } });
