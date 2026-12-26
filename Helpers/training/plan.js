@@ -39,7 +39,7 @@ export function renewed(plan, profile, now = new Date().toISOString()) {
 // The coach picks what is in it; what was in it before keeps its days.
 export function chosen(plan, profile, keys, now = new Date().toISOString()) {
   const known = keys.filter((k) => LIBRARY[k]).slice(0, STEPS);
-  return { ...(plan || {}), done: plan?.done || [], items: known.map((k) => plan?.items?.find((i) => i.key === k) || item(profile, k, 'coach', now)), fixed: true };
+  return { ...(plan || {}), done: plan?.done || [], items: known.map((k) => ({ ...(plan?.items?.find((i) => i.key === k) || item(profile, k, 'coach', now)), by: 'coach' })), fixed: true };
 }
 
 export function ticked(plan, key, day, on) {

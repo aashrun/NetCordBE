@@ -13,8 +13,14 @@ let running = false;
 
 const UNKNOWN_PROBLEM = 'Something went wrong while reading this video. Press "Try again". If it happens a second time, the video itself needs a closer look.';
 
+// Whatever has been looked at is worked out first: one report after the other gets ready, and not all of them at the end.
+function add(matchId, stage) {
+  const at = stage === 'analyze' ? queue.findLastIndex((job) => job.stage === 'analyze') + 1 : queue.length;
+  queue.splice(at, 0, { matchId, stage });
+}
+
 export function enqueue(matchId, stage) {
-  queue.push({ matchId, stage });
+  add(matchId, stage);
   pump();
 }
 
@@ -26,7 +32,7 @@ export async function recoverOnBoot() {
   for (const match of stuck) {
     const stage = match.status === 'analyzing' ? 'analyze' : 'perception';
     await match.update({ status: stage === 'analyze' ? 'analyzing' : 'queued', progressPct: 0 });
-    queue.push({ matchId: match.id, stage });
+    add(match.id, stage);
   }
 
   pump();
