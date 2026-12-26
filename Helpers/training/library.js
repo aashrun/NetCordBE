@@ -40,9 +40,9 @@ export const LIBRARY = {
   long_rallies: ex('Win the long ones', 'Play to 5; a point only counts after eight shots. Under pressure: high and deep.', '3 games to 5'),
   serve_loses: ex('Serve, then be ready', 'Low serves over a string a hand above the tape. Then play points to 5 on your own serve only.', '30 serves, 3 games to 5'),
   return_loses: ex('Attack the serve', 'Your partner serves. Step in early and place the return into one of the four corners, never back to the middle.', '30 serves'),
-  ran_more: ex('Make them run', 'Games to 11 in which you may only aim at the four corners. Back to the middle after every shot.', '2 games to 11'),
-  rear_court: ex('Get to the back corners', 'Your partner feeds to your two back corners in turn. Get behind the shuttle, and back to the middle after every shot.', '4 rounds of 2 minutes'),
-  pushed_back: ex('Back, then straight to the middle', 'High shots to the back. After each one, step forward and touch the middle before the next.', '3 times 10'),
+  ran_more: ex('Make them run', 'Games to 11 in which you may only aim at the four corners. After every shot, be back in place before your partner hits.', '2 games to 11'),
+  rear_court: ex('Get to the back corners', 'Your partner feeds to your two back corners in turn. Get behind the shuttle, and come forward again after every shot.', '4 rounds of 2 minutes'),
+  pushed_back: ex('Back, then forward', 'High shots to the back. After each one, two quick steps forward before the next one comes.', '3 times 10'),
   side_bias: ex('Work on the open side', 'Shots only on the side you use less, then footwork to that side without a shuttle.', '3 times 10, then 2 minutes'),
   // --- mistakes: the stroke and where it went
   mistakes_block_net: ex('Smash defence', 'Your partner smashes at half speed. Racket out in front, loose grip, and push the shuttle up over the tape.', '4 times 12'),

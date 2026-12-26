@@ -18,7 +18,7 @@ export function movementNotes({ more, zones, rallies, v }) {
   if (more.you) {
     add('ran_more', 'watch', `${v.You} had to run more`,
       `${v.You} ran ${more.you}% more than ${v.them}. That usually means the other player decided where the rally went.`,
-      'Aim for the corners furthest away from the opponent, and step back to the middle after every shot.');
+      'Aim for the corners furthest away from the opponent, and be back in place before they hit.');
   } else if (more.them) {
     add('ran_less', 'good', v.self ? 'You made them run' : `${v.You} made the opponent run`,
       `${v.Them} ran ${more.them}% more than ${v.you}. That usually means ${v.you} decided where the rally went.`);
@@ -31,13 +31,13 @@ export function movementNotes({ more, zones, rallies, v }) {
   } else if (zones && zones.back > PRO.back[1] + PRO.clearly) {
     add('pushed_back', 'watch', 'Pushed to the back',
       `${v.You} spent ${zones.back}% of the rally time in the back part of the court. Top players: ${PRO.back[0]} to ${PRO.back[1]}%.`,
-      'After a shot from the back, step forward to the middle right away.');
+      'After a shot from the back, step forward again right away.');
   }
   if (zones && Math.abs(zones.left - zones.right) > PRO.side) {
     const side = zones.left > zones.right ? 'left' : 'right';
     add('side_bias', 'watch', `Mostly on the ${side} side`,
       `${v.You} spent ${Math.max(zones.left, zones.right)}% of the rally time on ${v.your} ${side} side, so the other side is open more often.`,
-      'Come back to the centre line after every shot, not to where the last shot was played.');
+      'Step back towards the centre line after every shot, so that both sides are in reach.');
   }
 
   const timed = rallies.filter((r) => r.youRanM != null && r.seconds >= 2);
