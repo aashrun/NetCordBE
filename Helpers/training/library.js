@@ -25,7 +25,7 @@ export const LIBRARY = {
   foot_lunge: ex('One long step', 'Put a shuttle on the floor one long lunge away from the front corner. From there you may only take one step to the net, and one back.', '4 times 8 to each side', 'alone'),
   foot_racket_leg: ex('Same hand, same foot', 'Go slowly to both front corners: the last step is always with the foot of the racket hand. Get faster only after ten right ones in a row.', '3 times 10 to each corner', 'alone'),
   foot_up: ex('In and out', 'Lunge, touch the shuttle, and be back at the service line before your partner has said “one, two”.', '5 times 6 to each corner'),
-  foot_back: ex('Touch the middle', 'Footwork to the six corners. After every corner both feet have to touch the middle before your partner calls the next one.', '5 rounds of 40 seconds'),
+  foot_back: ex('Two marks', 'Put one shuttle 3 m and one 3.6 m behind the net, next to the centre line. Rally: after your net shot you are back at the front one before your partner hits, after your lift at the rear one.', '5 rounds of 1 minute'),
   foot_still: ex('Freeze', 'Rally at half speed. Whenever your partner hits, you stand still, wherever you are. Then go.', '3 rounds of 2 minutes'),
   foot_wide: ex('Wide landing', 'Put two shuttles on the floor, a shoulder and a half apart. Hop on the spot and land outside of both, ready to go.', '4 rounds of 30 seconds', 'alone'),
   foot_low: ex('Sit a little', 'Rally with your knees bent so much that your free hand could touch your knee. Your partner calls when you stand up straight.', '4 rounds of 2 minutes'),
